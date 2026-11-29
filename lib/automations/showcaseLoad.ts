@@ -12,7 +12,7 @@ import type { PickableShowcase } from "./showcasePick";
 
 export async function loadShowcaseForMessages(db: SupabaseClient): Promise<{ jobs: PickableShowcase[]; paintHomeCapCents: number }> {
   const [jobs, policy] = await Promise.all([
-    db.from("showcase_jobs").select("slug, suburb, job_type, property_type, published, price_low_cents, price_high_cents, completed_on").eq("published", true).limit(500),
+    db.from("showcase_jobs").select("slug, suburb, job_type, property_type, published, price_low_cents, price_high_cents, completed_on, show_on_painthome").eq("published", true).limit(500),
     db.from("settings").select("value").eq("key", "wizard_policy").maybeSingle(),
   ]);
   if (jobs.error) throw new Error(`showcase: ${jobs.error.message}`);

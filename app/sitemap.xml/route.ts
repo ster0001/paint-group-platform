@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { paintHomeJobs, publishedShowcaseJobs } from "@/lib/showcase/queries";
+import { isPaintHomeJob, paintHomeJobs, publishedShowcaseJobs } from "@/lib/showcase/queries";
 import { commercialDomain, paintHomeDomain, resolveAudience } from "@/lib/marketing/audience";
 import { PRIVACY_VERSION } from "@/lib/marketing/legal";
 import { WARRANTY_TERMS_VERSION } from "@/lib/warranty/terms";
@@ -18,10 +18,11 @@ import { newestChange, sitemapXml, type SitemapEntry } from "@/lib/marketing/sit
  * (the newest job on /work; a legal page's version date) and is left out
  * where it is not, never today's date.
  *
- * ⚑ P9 (24 Oct 2026): Paint Group owns the job pages in search, so a job
- * page's canonical is the Paint Group URL and the Paint Home sitemap names
- * none of them. If Tom replaces P9, the flagged jobs are added HERE and in
- * /work/[slug]'s metadata, from the same list.
+ * Job pages (Tom, 29 Nov 2026 — replaces ruling P9): a job ticked "show on
+ * Paint Home" is Paint Home's own, so Paint Home's sitemap lists it and the
+ * Paint Group sitemaps leave it out (its page there names the Paint Home
+ * address as canonical, and a sitemap lists canonical addresses only). The
+ * list is lib/showcase/queries.ts `paintHomeJobs`, the same one /work reads.
  */
 export const dynamic = "force-dynamic";
 
@@ -35,7 +36,7 @@ export async function GET(request: Request) {
   const painthome = audience === "painthome";
   const base = painthome ? `https://${paintHomeDomain()}` : business && !domain ? `${origin}/business` : origin;
   const published = await publishedShowcaseJobs();
-  const listed = painthome ? paintHomeJobs(published) : published.filter((j) => j.property_type === (business ? "business" : "home"));
+  const listed = painthome ? paintHomeJobs(published) : published.filter((j) => j.property_type === (business ? "business" : "home") && !isPaintHomeJob(j));
   const workChanged = newestChange(listed.map((j) => j.updated_at || j.published_at));
   const urls: SitemapEntry[] = [
     { loc: `${base}/` },
@@ -46,7 +47,8 @@ export async function GET(request: Request) {
           { loc: `${base}/terms` },
           { loc: `${base}/warranty`, lastmod: WARRANTY_TERMS_VERSION },
         ]
-      : listed.map((j) => ({ loc: `${base}/work/${j.slug}`, lastmod: newestChange([j.updated_at || j.published_at]) }))),
+      : []),
+    ...listed.map((j) => ({ loc: `${base}/work/${j.slug}`, lastmod: newestChange([j.updated_at || j.published_at]) })),
   ];
   return new NextResponse(sitemapXml(urls), { headers: { "Content-Type": "application/xml; charset=utf-8", "Cache-Control": "public, max-age=3600" } });
 }

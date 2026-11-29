@@ -21,9 +21,11 @@ import { serviceClient } from "../fixtures/woLoop";
  *  7. a job page: BreadcrumbList, a described photo for every image
  *  8. nothing about Paint Group's index settings or the blocked areas moved
  *
- * ⚑ P9 stands (Paint Group owns the job pages in search): the job page keeps
- * its Paint Group canonical and stays out of the Paint Home sitemap until
- * Tom rules otherwise. Test 7 pins that, so a change to it is deliberate.
+ * P9 was REPLACED by Tom on 29 Nov 2026: a job ticked "show on Paint Home"
+ * is Paint Home's own in search — listed on its /work, indexable with a
+ * Paint Home canonical, in its sitemap — and the same job on the Paint Group
+ * site names the Paint Home address as its canonical. A job not ticked is
+ * not on Paint Home's /work and its address is a 404 on the Paint Home host.
  */
 const db = serviceClient();
 const PH = "https://painthome.com.au";
@@ -50,6 +52,8 @@ for (const size of [{ name: "phone", viewport: { width: 390, height: 780 }, isMo
 
     const run = randomBytes(3).toString("hex");
     const slug = `e2e-seo-${size.name}-${run}`;
+    /** A published home job NOT ticked for Paint Home. */
+    const hidden = `e2e-seo-${size.name}-${run}-off`;
     let ph = "";
     const get = (request: APIRequestContext, path: string) => request.get(`${ph}${path}`, { maxRedirects: 0 });
 
@@ -57,16 +61,20 @@ for (const size of [{ name: "phone", viewport: { width: 390, height: 780 }, isMo
       const u = new URL(baseURL!);
       ph = `${u.protocol}//painthome.localhost${u.port ? `:${u.port}` : ""}`;
       if (!db) return;
-      const { error } = await db.from("showcase_jobs").insert({
-        slug, title: `E2E two bedroom apartment ${run}`, job_type: "interior", property_type: "home", suburb: "Malvern East",
+      const { error } = await db.from("showcase_jobs").insert([{
+        slug, show_on_painthome: true, title: `E2E two bedroom apartment ${run}`, job_type: "interior", property_type: "home", suburb: "Malvern East",
         completed_on: "2026-09-01", days_on_site: 2, scope_line: "e2e seo", hero_path: `e2e/${run}/hero.jpg`, consent_confirmed: true, published: true,
         price_low_cents: 340_000, price_high_cents: 390_000,
         gallery: [{ path: `e2e/${run}/a.jpg`, caption: "", kind: "before" }, { path: `e2e/${run}/b.jpg`, caption: "", kind: "before" }, { path: `e2e/${run}/c.jpg`, caption: "Living room", kind: "after" }],
-      });
+      }, {
+        slug: hidden, show_on_painthome: false, title: `E2E not on Paint Home ${run}`, job_type: "interior", property_type: "home", suburb: "Zzyzx Park",
+        completed_on: "2026-09-01", days_on_site: 2, scope_line: "e2e seo", hero_path: `e2e/${run}/hero2.jpg`, consent_confirmed: true, published: true,
+        price_low_cents: 340_000, price_high_cents: 390_000, gallery: [],
+      }]);
       if (error) throw error;
     });
     test.afterAll(async () => {
-      if (db) await db.from("showcase_jobs").delete().eq("slug", slug);
+      if (db) await db.from("showcase_jobs").delete().in("slug", [slug, hidden]);
     });
 
     test("1 · /work is Paint Home's own page: canonical, index switch, H2 job names, breadcrumb and list", async ({ page, request }) => {
@@ -81,6 +89,8 @@ for (const size of [{ name: "phone", viewport: { width: 390, height: 780 }, isMo
       expect(crumbs?.itemListElement.map((c) => c.item)).toEqual([`${PH}/`, `${PH}/work`]);
       const list = ofType(html, "ItemList") as { itemListElement: Array<{ url: string; name: string }> } | undefined;
       expect(list?.itemListElement.some((i) => i.url === `${PH}/work/${slug}`)).toBe(true);
+      // A job that is not ticked is not on Paint Home's /work at all.
+      expect(html).not.toContain(hidden);
       expect(JSON.stringify(ldOf(html))).not.toContain("paintgroup.com.au/work");
 
       await page.goto(`${ph}/work`);
@@ -104,8 +114,11 @@ for (const size of [{ name: "phone", viewport: { width: 390, height: 780 }, isMo
       const xml = await (await get(request, "/sitemap.xml")).text();
       const locs = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
       for (const path of ["/", "/work", "/privacy", "/terms", "/warranty"]) expect(locs).toContain(`${PH}${path}`);
-      // ⚑ P9: no job page on the Paint Home sitemap until Tom rules.
-      expect(locs.filter((l) => /\/work\/[a-z0-9-]+$/.test(l))).toEqual([]);
+      if (db) {
+        // The ticked job is Paint Home's; the unticked one is not listed.
+        expect(locs).toContain(`${PH}/work/${slug}`);
+        expect(locs).not.toContain(`${PH}/work/${hidden}`);
+      }
       for (const blocked of ["/estimate", "/account", "/portal", "/login"]) expect(locs.some((l) => l.includes(blocked))).toBe(false);
       expect(xml).not.toContain("paintgroup");
       // lastmod is a real date or absent, never "today on every address".
@@ -121,7 +134,13 @@ for (const size of [{ name: "phone", viewport: { width: 390, height: 780 }, isMo
         expect(new URL(canonicalOf(html) ?? "about:blank").href, path).toBe(new URL(loc).href);
         expect(robotsOf(html), path).toBe(INDEXABLE ? "index, follow" : "noindex, nofollow");
       }
-      expect(await (await request.get(`${baseURL}/sitemap.xml`)).text()).not.toContain("painthome");
+      // The Paint Group sitemap never names Paint Home, nor a job whose canonical is Paint Home's.
+      const pgXml = await (await request.get(`${baseURL}/sitemap.xml`)).text();
+      expect(pgXml).not.toContain("painthome");
+      if (db) {
+        expect(pgXml).not.toContain(`/work/${slug}<`);
+        expect(pgXml).toContain(`/work/${hidden}<`);
+      }
     });
 
     test("4 · the old WordPress addresses redirect for good to a page that loads", async ({ request, baseURL }) => {
@@ -201,7 +220,7 @@ for (const size of [{ name: "phone", viewport: { width: 390, height: 780 }, isMo
       await expectDescribedImages(page);
     });
 
-    test("7 · a job page: breadcrumb, a different description on every photo; P9 still holds", async ({ page, request }) => {
+    test("7 · a ticked job is Paint Home's own page; an unticked one is a 404 there; Paint Group points at Paint Home", async ({ page, request, baseURL }) => {
       test.skip(!db, "needs SUPABASE_SERVICE_ROLE_KEY");
       const r = await get(request, `/work/${slug}`);
       expect(r.status()).toBe(200);
@@ -211,10 +230,18 @@ for (const size of [{ name: "phone", viewport: { width: 390, height: 780 }, isMo
       expect(crumbs?.itemListElement.map((c) => c.item)).toEqual([`${PH}/`, `${PH}/work`, `${PH}/work/${slug}`]);
       const article = ofType(html, "Article") as { publisher: { name: string } } | undefined;
       expect(article?.publisher.name).toBe("Paint Home");
-      // ⚑ P9 (24 Oct): the job page's canonical is Paint Group's and it is not indexed here. Tom to rule.
-      expect(canonicalOf(html)).toMatch(/\/work\/e2e-seo-/);
-      expect(canonicalOf(html)).not.toContain("painthome.com.au");
-      expect(robotsOf(html)).toBe("noindex, nofollow");
+      expect(canonicalOf(html)).toBe(`${PH}/work/${slug}`);
+      expect(robotsOf(html)).toBe(INDEXABLE ? "index, follow" : "noindex, nofollow");
+      // Not ticked: no page on the Paint Home host, and no link to it from the ticked job's "More jobs".
+      expect((await get(request, `/work/${hidden}`)).status()).toBe(404);
+      expect(html).not.toContain(hidden);
+      // The same two jobs on the Paint Group site: both load; the ticked one names Paint Home as the original.
+      const pgTicked = await request.get(`${baseURL}/work/${slug}`);
+      expect(pgTicked.status()).toBe(200);
+      expect(canonicalOf(await pgTicked.text())).toBe(`${PH}/work/${slug}`);
+      const pgHidden = await request.get(`${baseURL}/work/${hidden}`);
+      expect(pgHidden.status()).toBe(200);
+      expect(canonicalOf(await pgHidden.text()) ?? "").not.toContain("painthome");
 
       await page.goto(`${ph}/work/${slug}`);
       await dismiss(page);

@@ -6,6 +6,7 @@ import { resolveAudience } from "./audience";
 import { breadcrumbLd, jobItemListLd, localBusinessLd, suburbsServed } from "./structuredData";
 import { newestChange, sitemapXml } from "./sitemap";
 import { galleryAlt } from "@/lib/showcase/alt";
+import { isPaintHomeJob, paintHomeJobs } from "@/lib/showcase/queries";
 
 const ph = brandFor("painthome");
 
@@ -111,5 +112,15 @@ describe("galleryAlt — a job photo's description", () => {
     expect(a).toBe("2 Bedroom Apartment in Malvern East, before painting (photo 1 of 3)");
     expect(a).not.toBe(b);
     expect(galleryAlt(job, { caption: "", kind: "during" }, 0, 1)).toBe("2 Bedroom Apartment in Malvern East, during painting");
+  });
+});
+
+describe("paintHomeJobs — which jobs are Paint Home's own (29 Nov 2026, replaces ruling P9)", () => {
+  it("a home job ticked for Paint Home, and nothing else: not an unticked one, never a commercial one, and not by default", () => {
+    expect(isPaintHomeJob({ property_type: "home", show_on_painthome: true })).toBe(true);
+    expect(isPaintHomeJob({ property_type: "home", show_on_painthome: false })).toBe(false);
+    expect(isPaintHomeJob({ property_type: "home" })).toBe(false);
+    expect(isPaintHomeJob({ property_type: "business", show_on_painthome: true })).toBe(false);
+    expect(paintHomeJobs([{ id: 1, property_type: "home", show_on_painthome: true }, { id: 2, property_type: "home", show_on_painthome: false }]).map((j) => j.id)).toEqual([1]);
   });
 });

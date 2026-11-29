@@ -118,7 +118,8 @@ export async function saveShowcaseJobAction(raw: unknown): Promise<SaveShowcaseR
     // ---- write -------------------------------------------------------------
     const { id: _id, displace_featured: _d, slug: _s, ...fields } = input;
     void _id; void _d; void _s;
-    const row = { ...fields, slug };
+    // Paint Home never shows a commercial job, so the tick cannot be left on one.
+    const row = { ...fields, slug, show_on_painthome: fields.property_type === "home" && fields.show_on_painthome };
     const write = existing
       ? db.from("showcase_jobs").update(row).eq("id", existing.id).select(SHOWCASE_COLUMNS).single()
       : db.from("showcase_jobs").insert(row).select(SHOWCASE_COLUMNS).single();
@@ -225,5 +226,28 @@ export async function setPaintHomeRankAction(raw: unknown): Promise<SetRankResul
   if (error) return { status: "error", message: "Couldn't save the rank — please try again." };
   revalidatePath("/painthome");
   revalidatePath("/settings");
+  return { status: "saved" };
+}
+
+const shownInput = z.object({ id: z.string().uuid(), shown: z.boolean() });
+
+/**
+ * Tom, 29 Nov 2026 (replaces ruling P9) — Settings → Paint Home website: tick
+ * a published home job onto Paint Home, or take it off, without opening the
+ * job. Ticked = on Paint Home's /work, its own indexable page there, in its
+ * sitemap. A card rank on a job that is not ticked is simply not used
+ * (lib/showcase/rank.ts), so a card never links to a page that is not there.
+ */
+export async function setPaintHomeShownAction(raw: unknown): Promise<SetRankResult> {
+  const supabase = await createClient();
+  if (!(await requireStaff(supabase))) return { status: "error", message: "Staff only." };
+  const db = createServiceClient();
+  if (!db) return { status: "error", message: "The service key isn't configured on this machine." };
+  const parsed = shownInput.safeParse(raw);
+  if (!parsed.success) return { status: "invalid" };
+  const { id, shown } = parsed.data;
+  const { data, error } = await db.from("showcase_jobs").update({ show_on_painthome: shown }).eq("id", id).select("slug").maybeSingle();
+  if (error || !data) return { status: "error", message: "Couldn't save — please try again." };
+  for (const p of ["/", "/painthome", "/work", `/work/${(data as { slug: string }).slug}`, "/settings"]) revalidatePath(p);
   return { status: "saved" };
 }

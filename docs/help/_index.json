@@ -756,6 +756,8 @@
       "verified_at_commit": null,
       "sources": [
         "app/(app)/settings/PaintHomeWebsiteSettings.tsx",
+        "lib/showcase/queries.ts",
+        "lib/showcase/actions.ts",
         "lib/wizard/publicFlag.ts",
         "app/(app)/settings/OnlineEstimatesSettings.tsx",
         "lib/wizard/policy.ts",
