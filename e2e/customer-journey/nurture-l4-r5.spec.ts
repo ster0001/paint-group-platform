@@ -78,8 +78,13 @@ test.describe("Nurture L4 + R5", () => {
     test.setTimeout(240_000);
     const token = `nurl4${run}${randomBytes(12).toString("hex")}`;
     const snap = { version: 1, kind: "lead", rangeLoCents: 700_000, rangeHiCents: 800_000, parts: null, jobType: "interior", firstName: "Nurture", address: `4 Last Street, ${SUBURB} VIC 3078`, biggerJob: false, pricedAt: ago(10.1) };
+    // A real lead has an account (the wizard's submit finds or creates one from the email); since 26 Nov 2026
+    // a marketing email with no account for its unsubscribe link is not sent.
+    const acc = await db!.from("accounts").insert({ email: `l4.${run}@nurture.invalid`, name: "Nurture Tester" }).select("id").single();
+    if (acc.error) throw new Error(acc.error.message);
+    accounts.push(acc.data.id as string);
     const est = await db!.from("estimates").insert({
-      title: "4 Last Street", status: "draft", source: "customer_intake", level_of_finish: 3, share_token: token, lead_snapshot: snap,
+      title: "4 Last Street", status: "draft", source: "customer_intake", level_of_finish: 3, share_token: token, lead_snapshot: snap, account_id: acc.data.id,
       builder_state: { blocks: [], modSel: {}, materials: {}, contact: { name: "Nurture Tester", email: `l4.${run}@nurture.invalid`, phone: "0400000000" } },
     }).select("id").single();
     if (est.error) throw new Error(est.error.message);
