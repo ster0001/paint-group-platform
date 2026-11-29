@@ -61,6 +61,7 @@ Some automations are **marketing**: a message the customer did not ask for, sent
 - a marketing **text** ends *Reply STOP to opt out.* (unless your wording already mentions STOP);
 - a marketing **email** ends *Don't want these emails? Unsubscribe.*, with the customer's own one-click link, and mail apps show their own unsubscribe button for it.
 - A marketing email to someone we have no customer record for is not sent, because there would be no link to unsubscribe them. Messages shows it as **suppressed**.
+- **The lead chat messages still appear in that case** (since 29 Nov 2026). The lead steps that write on the customer's own range page (L2, L3's help message, L4, the visit-request acknowledgement) post the chat message even when its email was held back for having no customer record, so the lead still sees it when they open their link. If the customer said STOP, unsubscribed, or switched the emails off, neither the email nor the chat message goes.
 - The previews in Settings show your wording without the line; it is added as each message goes.
 
 Everything else on this list — their estimate, visit times, job updates, invoices, receipts — is a service message and still goes; the customer's own switches in their account still apply to those. If we cannot check a customer's answer (a lookup fails), a marketing message is held back rather than sent.
