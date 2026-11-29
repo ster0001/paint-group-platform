@@ -61,6 +61,21 @@ export async function publishedShowcaseJobs(): Promise<ShowcaseJob[]> {
   return rows(data);
 }
 
+/**
+ * Paint Home's own jobs (Tom, 29 Nov 2026 — replaces ruling P9): a home job
+ * ticked "show on Paint Home" (`show_on_painthome`, D2: data, not code; no
+ * price cut-off). ONE rule, read by Paint Home's /work, its job pages (an
+ * unticked job is a 404 there), its cards, its ItemList, its suburb list, its
+ * sitemap and the messages that link to a job — so they cannot disagree.
+ * Never a commercial job (Paint Home brief §3–4).
+ */
+export function isPaintHomeJob(job: { property_type: string; show_on_painthome?: boolean | null }): boolean {
+  return job.property_type === "home" && job.show_on_painthome === true;
+}
+export function paintHomeJobs<J extends { property_type: string; show_on_painthome?: boolean | null }>(jobs: J[]): J[] {
+  return jobs.filter(isPaintHomeJob);
+}
+
 export async function showcaseJobBySlug(slug: string): Promise<ShowcaseJob | null> {
   const db = publicClient();
   if (!db) return null;

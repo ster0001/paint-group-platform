@@ -740,6 +740,8 @@
         "app/(marketing)/painthome/page.tsx",
         "app/(marketing)/_sections/Hero.tsx",
         "app/(marketing)/_sections/Footer.tsx",
+        "app/(marketing)/_components/NotFoundView.tsx",
+        "lib/marketing/legacyRedirects.ts",
         "app/wizard/Reveal.tsx",
         "lib/wizard/brand.ts"
       ]
@@ -755,6 +757,8 @@
       "verified_at_commit": null,
       "sources": [
         "app/(app)/settings/PaintHomeWebsiteSettings.tsx",
+        "lib/showcase/queries.ts",
+        "lib/showcase/actions.ts",
         "lib/wizard/publicFlag.ts",
         "app/(app)/settings/OnlineEstimatesSettings.tsx",
         "lib/wizard/policy.ts",
@@ -763,6 +767,11 @@
         "lib/messaging/brand.ts",
         "lib/marketing/brand.ts",
         "lib/marketing/audience.ts",
+        "lib/marketing/seo.ts",
+        "lib/marketing/legacyRedirects.ts",
+        "lib/marketing/structuredData.ts",
+        "app/sitemap.xml/route.ts",
+        "app/not-found.tsx",
         "lib/marketing/copy/painthome.ts",
         "app/(marketing)/painthome/page.tsx",
         "app/(app)/settings/BrandsSettings.tsx",

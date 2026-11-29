@@ -7,13 +7,15 @@ import Nav from "../../_sections/Nav";
 import Footer from "../../_sections/Footer";
 import CallBar from "../../_sections/CallBar";
 import ProjectPage from "../../_components/ProjectPage";
-import { publishedShowcaseJobs, relatedShowcaseJobs, showcaseJobBySlug } from "@/lib/showcase/queries";
+import { isPaintHomeJob, paintHomeJobs, publishedShowcaseJobs, relatedShowcaseJobs, showcaseJobBySlug } from "@/lib/showcase/queries";
+import { canonicalUrl, pageSeo } from "@/lib/marketing/seo";
 import { formatPriceRange, showcaseMediaUrl } from "@/lib/showcase/format";
 import { parseVideoUrl } from "@/lib/marketing/video";
 import { videoObjectLd, videoUploadDateFor } from "@/lib/marketing/videoLd";
 import { AudienceProvider } from "../../_components/Audience";
 import { brandView } from "@/lib/marketing/brand";
 import { getBrand } from "@/lib/marketing/brandServer";
+import { breadcrumbLd } from "@/lib/marketing/structuredData";
 
 /**
  * /work/[slug] — one showcase job through THE template (brief §4.4c).
@@ -31,18 +33,25 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const job = await showcaseJobBySlug(slug);
   // Go-live check, 25 Nov 2026: the title and description carry the request's brand.
   const audience = await getAudience();
-  const brandName = (await getBrand(audience)).name;
-  if (!job) return { title: `Job not found | ${brandName}` };
+  const brand = await getBrand(audience);
+  const brandName = brand.name;
+  // Tom, 29 Nov 2026 (replaces ruling P9): on Paint Home only a ticked job has a page.
+  if (!job || (audience === "painthome" && !isPaintHomeJob(job))) return { title: `Page not found | ${brandName}`, robots: { index: false, follow: false } };
   const price = job.price_low_cents != null && job.price_high_cents != null ? formatPriceRange(job.price_low_cents, job.price_high_cents) : "";
   const title = `${job.title} in ${job.suburb}${price ? `, ${price}` : ""} | ${brandName}`;
   const description = job.summary || job.scope_line || `${job.title} in ${job.suburb}, painted by ${brandName}.`;
-  // Paint Home brief §7 (⚑ P9): a job page seen on Paint Home keeps ONE
-  // canonical, the Paint Group URL, so the two sites never compete in search.
-  const canonical = audience === "painthome" ? `${residentialOrigin() ?? "https://paintgroup.com.au"}/work/${job.slug}` : undefined;
+  // ONE canonical per job, so the two sites never compete in search. P9 (24 Oct) gave every job page to
+  // Paint Group; Tom replaced it on 29 Nov 2026: a job ticked "show on Paint Home" is Paint Home's own —
+  // indexable there with its own canonical (lib/marketing/seo.ts) — and the same job seen on a Paint
+  // Group site names the Paint Home address as the original. A job not ticked is unchanged on Paint Group.
+  const path = `/work/${job.slug}`;
+  const seo = audience === "painthome"
+    ? pageSeo(audience, brand, path)
+    : isPaintHomeJob(job) ? { alternates: { canonical: canonicalUrl(await getBrand("painthome"), path) } } : {};
   return {
     title,
     description,
-    ...(canonical ? { alternates: { canonical } } : {}),
+    ...seo,
     openGraph: {
       title, description, type: "article",
       images: job.hero_path ? [{ url: showcaseMediaUrl(job.hero_path), alt: `${job.title} in ${job.suburb}` }] : [],
@@ -57,6 +66,8 @@ export default async function WorkJobPage({ params }: { params: Promise<{ slug: 
   // Session 8 §7: a project page lives on the domain matching its
   // property_type; the other domain 301s to it (no URL answers on both).
   const audience = await getAudience();
+  // Not ticked for Paint Home: no page on the Paint Home host (404, not a redirect — the job is Paint Group's).
+  if (audience === "painthome" && !isPaintHomeJob(job)) notFound();
   const domain = commercialDomain();
   // Paint Home (brief §7): a home job may appear on both sites with ONE
   // canonical, the Paint Group URL (⚑ P9); a commercial job never shows there.
@@ -68,7 +79,8 @@ export default async function WorkJobPage({ params }: { params: Promise<{ slug: 
   const prefix = audiencePrefix(audience);
   const [all, logoUrl, brand] = await Promise.all([publishedShowcaseJobs(), getSiteLogo(), getBrand(audience)]);
   const painthome = audience === "painthome";
-  const related = relatedShowcaseJobs(all, job);
+  // "More jobs" only offers jobs that have a page on this site.
+  const related = relatedShowcaseJobs(painthome ? paintHomeJobs(all) : all, job);
 
   // Article JSON-LD — deliberately no Product/Offer markup: prices are ranges
   // for a finished job, not an offer (§4.4c).
@@ -80,9 +92,13 @@ export default async function WorkJobPage({ params }: { params: Promise<{ slug: 
     image: job.hero_path ? [showcaseMediaUrl(job.hero_path)] : undefined,
     datePublished: job.published_at ?? undefined,
     dateModified: job.updated_at || undefined,
-    author: { "@type": "Organization", name: "Paint Group" },
-    publisher: { "@type": "Organization", name: "Paint Group" },
+    // SEO foundations (26 Nov 2026): the brand whose site this is, not always "Paint Group".
+    author: { "@type": "Organization", name: brand.name },
+    publisher: { "@type": "Organization", name: brand.name },
   };
+  // The trail home → /work → this job, on this site's own addresses.
+  const site = painthome ? brand.url : audience === "business" && domain ? `https://${domain}` : (residentialOrigin() ?? brand.url);
+  const crumbsLd = breadcrumbLd([{ name: brand.name, url: `${site}/` }, { name: "Real jobs, real prices", url: `${site}/work` }, { name: `${job.title} in ${job.suburb}`, url: `${site}/work/${job.slug}` }]);
 
   // VideoObject when the job carries a video (Tom, 5 Sep): name, description,
   // thumbnail, upload date (the job's publish date), the privacy-enhanced embed
@@ -110,6 +126,7 @@ export default async function WorkJobPage({ params }: { params: Promise<{ slug: 
         <CallBar />
       </div>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(crumbsLd) }} />
       {videoLd && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(videoLd) }} />}
     </AudienceProvider>
   );

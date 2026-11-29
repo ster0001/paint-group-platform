@@ -193,7 +193,7 @@ test.describe("Paint Home — brand and words (sessions 1–2)", () => {
   test("4 · the cards: a home job over the phone-close ceiling never shows on Paint Home; one under it does, by its own rank", async ({ page }) => {
     test.skip(!db, "needs SUPABASE_SERVICE_ROLE_KEY");
     test.setTimeout(150_000);
-    const base = { job_type: "interior", property_type: "home", suburb: "Malvern East", completed_on: "2026-09-01", days_on_site: 2, scope_line: "e2e paint home", hero_path: `e2e/${run}/hero.jpg`, consent_confirmed: true, published: true };
+    const base = { job_type: "interior", property_type: "home", suburb: "Malvern East", completed_on: "2026-09-01", days_on_site: 2, scope_line: "e2e paint home", hero_path: `e2e/${run}/hero.jpg`, consent_confirmed: true, published: true, show_on_painthome: true };
     for (const row of [
       { ...base, slug: slugs.over, title: `E2E over the ceiling ${run}`, price_low_cents: 1_420_000, price_high_cents: 1_580_000, featured_rank_painthome: 1 },
       { ...base, slug: slugs.under, title: `E2E under the ceiling ${run}`, price_low_cents: 340_000, price_high_cents: 390_000, featured_rank_painthome: 2 },

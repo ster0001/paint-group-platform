@@ -30,8 +30,8 @@ describe("homepage card ranking per audience (session 8 §4, ⚑ D4)", () => {
 });
 
 describe("Paint Home cards (paint-home brief §4): homes at or under the phone-close ceiling, by its own rank", () => {
-  const ph = (id: string, over: Partial<{ featured_rank_painthome: number | null; price_high_cents: number | null; property_type: "home" | "business"; completed_on: string; published: boolean }> = {}) =>
-    ({ id, property_type: "home" as const, featured_rank: null, featured_rank_business: null, featured_rank_painthome: null, price_high_cents: 900_000, completed_on: "2026-06-01", published: true, ...over });
+  const ph = (id: string, over: Partial<{ featured_rank_painthome: number | null; price_high_cents: number | null; property_type: "home" | "business"; completed_on: string; published: boolean; show_on_painthome: boolean }> = {}) =>
+    ({ id, property_type: "home" as const, featured_rank: null, featured_rank_business: null, featured_rank_painthome: null, price_high_cents: 900_000, completed_on: "2026-06-01", published: true, show_on_painthome: true, ...over });
   const CAP = 1_200_000;
   it("ranked first, then newest; never over the ceiling, never commercial, never unpriced", () => {
     const jobs = [
@@ -54,5 +54,11 @@ describe("Paint Home cards (paint-home brief §4): homes at or under the phone-c
   it("the home and business arms are unchanged by the new columns", () => {
     const jobs = [ph("h1", { featured_rank_painthome: 1 }), { ...ph("h2"), featured_rank: 1 }];
     expect(rankShowcaseJobs(jobs, "home").map((j) => j.id)).toEqual(["h2"]);
+  });
+  it("29 Nov 2026 (P9 replaced): only a job ticked for Paint Home can be a card, whatever its rank", () => {
+    const jobs = [ph("off", { featured_rank_painthome: 1, show_on_painthome: false }), ph("on", { featured_rank_painthome: 2 })];
+    expect(rankShowcaseJobs(jobs, "painthome", CAP).map((j) => j.id)).toEqual(["on"]);
+    // the homes site is not affected by the tick
+    expect(rankShowcaseJobs([{ ...ph("h", { show_on_painthome: false }), featured_rank: 1 }], "home").map((j) => j.id)).toEqual(["h"]);
   });
 });

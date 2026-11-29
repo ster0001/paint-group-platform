@@ -11,7 +11,9 @@ import type { Audience } from "@/lib/marketing/audience";
  * at or under the phone-close ceiling (`maxHighCents`, Settings →
  * wizard_policy.paintHomeCapCents), by featured_rank_painthome first,
  * then newest. Never a commercial job; a job with no price never qualifies
- * (the ceiling cannot be checked).
+ * (the ceiling cannot be checked). Since 29 Nov 2026 (P9 replaced) the job
+ * must also be ticked "show on Paint Home": a card links to the job's page,
+ * and an unticked job has none on Paint Home.
  */
 export type RankableJob = {
   property_type: "home" | "business";
@@ -19,6 +21,8 @@ export type RankableJob = {
   featured_rank_business?: number | null;
   featured_rank_painthome?: number | null;
   price_high_cents?: number | null;
+  /** Tom, 29 Nov 2026: only a job ticked for Paint Home can be a Paint Home card (its page is a 404 there otherwise). */
+  show_on_painthome?: boolean | null;
   completed_on: string | null;
   published: boolean;
 };
@@ -31,7 +35,7 @@ export function rankShowcaseJobs<J extends RankableJob>(jobs: J[], audience: Aud
       .sort((a, b) => (a.featured_rank ?? 9) - (b.featured_rank ?? 9)).slice(0, 3);
   }
   if (audience === "painthome") {
-    const fits = (j: J) => j.property_type === "home" && j.price_high_cents != null && (maxHighCents == null || j.price_high_cents <= maxHighCents);
+    const fits = (j: J) => j.property_type === "home" && j.show_on_painthome === true && j.price_high_cents != null && (maxHighCents == null || j.price_high_cents <= maxHighCents);
     const homes = live.filter(fits);
     const ranked = homes.filter((j) => j.featured_rank_painthome != null).sort((a, b) => (a.featured_rank_painthome ?? 9) - (b.featured_rank_painthome ?? 9));
     const rest = homes.filter((j) => j.featured_rank_painthome == null).sort(newest);

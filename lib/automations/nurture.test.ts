@@ -22,6 +22,13 @@ describe("the showcase pick", () => {
     const jobs = [job({ slug: "big", price_high_cents: 3_000_000 }), job({ slug: "biz", property_type: "business" })];
     expect(pickShowcase(jobs, { suburb: null, jobType: "interior", brand: "painthome", paintHomeCapCents: 2_500_000 })).toBeNull();
   });
+  it("29 Nov 2026: a Paint Home customer is only sent a job that has a page on Paint Home (ticked)", () => {
+    const jobs = [job({ slug: "off" }), job({ slug: "on", show_on_painthome: true, completed_on: "2026-01-01" })];
+    expect(pickShowcase(jobs, { suburb: null, jobType: "interior", brand: "painthome", paintHomeCapCents: 2_500_000 })?.slug).toBe("on");
+    expect(pickShowcase([job({ slug: "off" })], { suburb: null, jobType: "interior", brand: "painthome", paintHomeCapCents: 2_500_000 })).toBeNull();
+    // Paint Group customers are unaffected by the tick
+    expect(pickShowcase([job({ slug: "off" })], { suburb: null, jobType: "interior", brand: "paintgroup", paintHomeCapCents: 2_500_000 })?.slug).toBe("off");
+  });
   it("reads the suburb from an address line", () => {
     expect(suburbOf("12 Acacia Street, Northcote VIC 3070")).toBe("Northcote");
     expect(suburbOf("12 Acacia Street")).toBeNull();

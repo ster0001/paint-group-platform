@@ -2,7 +2,7 @@ import ReviewsSlider from "../_components/ReviewsSlider";
 import Link from "next/link";
 import VideoEmbed from "../_components/VideoEmbed";
 import { getGoogleReviews, trimReview } from "@/lib/marketing/googleReviews";
-import { showcaseJobById } from "@/lib/showcase/queries";
+import { isPaintHomeJob, showcaseJobById } from "@/lib/showcase/queries";
 import { parseVideoUrl } from "@/lib/marketing/video";
 import { melbourneDay, videoObjectLd, videoUploadDateFor } from "@/lib/marketing/videoLd";
 import { showcaseMediaUrl } from "@/lib/showcase/format";
@@ -48,7 +48,7 @@ export default async function Reviews({ featuredVideoJobId = null, featuredVideo
   // Search Console (28 Oct 2026): uploadDate is required — the day the link was added (written by the
   // Settings save; an older row reads as today until it is saved again). One builder for every video.
   const directLd = direct && directRef ? videoObjectLd({
-    name: direct.caption || "A Paint Group customer",
+    name: direct.caption || (poweredBy ? "A customer talks about their painting job" : "A Paint Group customer"),
     description: direct.transcript ? direct.transcript.slice(0, 300) : direct.caption || "A customer talks about their painting job.",
     thumbnailUrl: [direct.posterPath ? showcaseMediaUrl(direct.posterPath) : directRef.thumbnailUrl],
     embedUrl: directRef.embedUrl,
@@ -91,7 +91,8 @@ export default async function Reviews({ featuredVideoJobId = null, featuredVideo
         {!direct && video && (
           <div className="rev-video" data-testid="featured-video">
             <VideoEmbed url={video.video_url!} caption={video.video_caption || `${video.review_name ? video.review_name.split("·")[0].trim() : "A customer"}, ${video.suburb} — ${video.title.toLowerCase()}`} posterPath={video.video_poster_path} transcript={video.video_transcript} testId="featured-video" />
-            <p className="rev-video-link"><Link href={`/work/${video.slug}`}>See this job →</Link></p>
+            {/* On Paint Home only a ticked job has a page (29 Nov 2026). */}
+            {(audience !== "painthome" || isPaintHomeJob(video)) && <p className="rev-video-link"><Link href={`/work/${video.slug}`}>See this job →</Link></p>}
             {videoLd && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(videoLd) }} />}
           </div>
         )}
