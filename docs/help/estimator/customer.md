@@ -3,7 +3,7 @@ feature: estimator
 role: customer
 title: Get a painting price online, in about two minutes
 summary: A few quick screens give you a guide range; then you can tighten it room by room or side by side, and send it to your estimator to fix the price — or book a visit at any point.
-sources: app/(marketing)/_components/AddressField.tsx, app/estimate/page.tsx, app/wizard/WizardApp.tsx, app/wizard/QuickLook.tsx, app/wizard/MobileQuickLook.tsx, app/wizard/MobileStrip.tsx, app/wizard/pictures/MobilePicture.tsx, app/wizard/MobileGate.tsx, app/wizard/MobileContact.tsx, app/wizard/PictureCard.tsx, app/wizard/Reveal.tsx, app/estimate/scope/ScopeEditor.tsx, app/estimate/scope/SidesEditor.tsx, app/estimate/finish/Finish.tsx, app/estimate/sent/Sent.tsx, app/e/[token]/CustomerEstimate.tsx
+sources: app/(marketing)/_components/AddressField.tsx, app/estimate/page.tsx, app/estimate/not-in-your-area/page.tsx, app/wizard/WizardApp.tsx, app/wizard/QuickLook.tsx, app/wizard/MobileQuickLook.tsx, app/wizard/MobileStrip.tsx, app/wizard/pictures/MobilePicture.tsx, app/wizard/MobileGate.tsx, app/wizard/MobileContact.tsx, app/wizard/PictureCard.tsx, app/wizard/Reveal.tsx, app/estimate/scope/ScopeEditor.tsx, app/estimate/scope/SidesEditor.tsx, app/estimate/finish/Finish.tsx, app/estimate/sent/Sent.tsx, app/e/[token]/CustomerEstimate.tsx
 verified_at_commit: 58a44da407
 ---
 
@@ -72,6 +72,7 @@ On a phone (any screen narrower than about 770px) the same questions come one at
 ## If something goes wrong
 - "Online estimates are nearly here" — the online estimate is switched off at the moment. Leave your number and we will call you.
 - The address will not look up — type the suburb and postcode in the two boxes that appear; that is all the price needs.
+- **You land on "We aren't in your area yet"** — the address is outside the suburbs we currently paint in, so a quote cannot be organised online (since 29 Nov 2026). This happens as soon as the address is known: when you pick it from the suggestions (on the homepage or on the first screen), or when you type the suburb and postcode by hand and tap **Continue**. The page shows a map with the area we cover shaded. If you think the address was read wrongly, go back to the home page and enter it again.
 - A screen says we would like someone to look at this first (outside the areas we cover, a very small job, or nothing we could price) — tap **Request a call back**, or ring the number shown. Everything you entered is kept.
 - Anything else: tap the chat button at the top, **Talk it through**, or ring the number at the top of every screen.
 

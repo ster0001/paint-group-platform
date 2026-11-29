@@ -277,6 +277,11 @@ export function evaluateGuardrails(
    * three become soft flags on the visit tier instead. The asbestos and
    * lead-paint rules are SAFETY rules and never relax for anyone. */
   tradeActor = false,
+  /** Tom, 29 Nov 2026: the address is outside the OPERATING AREA — the visit
+   * zones list says `out_of_area` (lib/visits/operatingArea.ts). The caller
+   * resolves it; this engine only applies it, in the same place and with the
+   * same answer as the postcode list. */
+  outOfOperatingArea = false,
 ): GuardrailDecision {
   const reasons: string[] = [];
 
@@ -292,6 +297,9 @@ export function evaluateGuardrails(
   // internal proving window is never blocked by an unconfigured setting. A
   // null postcode means it was never collected (internal mode) — the check
   // does not apply; only a customer-entered postcode is judged.
+  if (outOfOperatingArea) {
+    return { outcome: "outside_area", reasons: ["outside_service_area"], walkthroughRequired: true, canAccept: false };
+  }
   if (a.postcode !== null) {
     const pc = a.postcode.trim();
     if (serviceAreaPostcodes.length > 0 && (!pc || !serviceAreaPostcodes.includes(pc))) {

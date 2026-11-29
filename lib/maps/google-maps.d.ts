@@ -75,6 +75,11 @@ declare namespace google.maps {
     setMap(map: Map | null): void;
     setOptions(opts: PolylineOptions): void;
   }
+  /** A picture laid over the map by its bounds: the operating-area drawing on /estimate/not-in-your-area. */
+  class GroundOverlay {
+    constructor(url: string, bounds: LatLngBounds, opts?: { clickable?: boolean; opacity?: number });
+    setMap(map: Map | null): void;
+  }
   interface MapsEventListener { remove(): void }
   namespace event {
     function addListener(instance: object, eventName: string, handler: () => void): MapsEventListener;
@@ -85,6 +90,7 @@ declare namespace google.maps {
     Map: typeof Map;
     OverlayView: typeof OverlayView;
     Polyline: typeof Polyline;
+    GroundOverlay: typeof GroundOverlay;
   }
   /** importLibrary("core"): bounds, points and events live here, not in "maps". */
   interface CoreLibrary {
