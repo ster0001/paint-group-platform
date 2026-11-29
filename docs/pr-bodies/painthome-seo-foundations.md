@@ -1,8 +1,8 @@
 # Paint Home SEO foundations (Phase 1): /work open to Google, sitemap, old-address redirects, branded 404
 
-Brief: `claude-code-brief-painthome-seo-foundations.md` (26 Nov 2026). **One migration, paste BEFORE merging** (below). `lib/pricing/**` untouched.
+Brief: `claude-code-brief-painthome-seo-foundations.md` (26 Nov 2026). **One migration, already live on production** (below). `lib/pricing/**` untouched.
 
-> **Order matters.** The public job reads select the new column by name and drop their error, so if this deploys before the column exists, no job shows on either site. Paste the SQL, read the ledger, then merge.
+> **Order matters.** The public job reads select the new column by name and drop their error, so if this deploys before the column exists, no job shows on either site. Done 29 Nov: pasted and the ledger read.
 >
 > **After the deploy, Paint Home's /work and its three cards are empty until you tick jobs** (Settings → Paint Home website → Show on Paint Home). Nothing is ticked by default, as the brief asks.
 
@@ -24,7 +24,7 @@ Brief: `claude-code-brief-painthome-seo-foundations.md` (26 Nov 2026). **One mig
 
 ## Migration — `20270319000000_showcase_show_on_painthome.sql`
 
-Applied to the TEST project only (`scripts/c1/apply-migrations.mjs`, which also caught the test project up on the two `20270318` files). **Not run on production.**
+**LIVE on production 29 Nov 2026 09:11Z** (ledger row read back; column is boolean, not null, default false). Also on the test project (`scripts/c1/apply-migrations.mjs`, which caught the test project up on the two `20270318` files as well). Note: `20270318000000_paint_home_go_live_wording.sql`, already on `main`, has no production ledger row.
 
 ```sql
 -- Paint Home SEO foundations (26 Nov 2026) - ruling P9 REPLACED by Tom, 29 Nov 2026.
@@ -74,9 +74,10 @@ Which jobs to tick (D2) · D6 title and H1 (already editable: Settings → Websi
 
 ## Proof
 
-- Unit: 464 files, 4,538 passed, 2 skipped (`npm test`), including the new `lib/marketing/seo.test.ts`. Golden tests green.
+- Unit (29 Nov, this commit): 466 files, 4,550 passed, 2 skipped. Phase 1 run on 27 Nov: 464 files, 4,538 passed, 2 skipped (`npm test`), including the new `lib/marketing/seo.test.ts`. Golden tests green.
 - Lint: `npx eslint --max-warnings 4 .` → 0 errors, 4 warnings (all four were there before).
-- e2e on the C1 test stack, 27 Nov: `e2e/marketing/painthome-seo.spec.ts` 16/16 (8 tests × phone 390 × 780 and laptop 1470) and `e2e/marketing/painthome-launch.spec.ts` 2/2. Both are now on the CI list.
+- **e2e for the P9 replacement (ticked and unticked job pages, the sitemap with job pages, the Paint Group canonical) has NOT run.** The local run on 29 Nov was refused: main's CI run 46241904054 holds the test project. This PR's own e2e job is the proof; both specs are on the CI list and the test project has the column.
+- e2e on the C1 test stack, 27 Nov, Phase 1 only: `e2e/marketing/painthome-seo.spec.ts` 16/16 (8 tests × phone 390 × 780 and laptop 1470) and `e2e/marketing/painthome-launch.spec.ts` 2/2. Both are now on the CI list.
 - `e2e/marketing/painthome.spec.ts` run alongside: tests 1, 1b, 2 green; **3, 4 and 5 red**. Read from the failures, none comes from this change: 3 = the staff chat dock is open over the Brands Save button (waiting chats left in the test project); 4 = a leftover row already holds `featured_rank_painthome = 1` (unique key 23505); 5 = the copy preview's `src` is `?preview=0`, not `/painthome?…`. Not checked against `main`. That spec is not on the CI list.
 - `PAINTHOME_INDEXABLE` is not set on the test stack, so the e2e proves the canonical and that robots follows the switch (noindex there). "index, follow" with the switch on is proven by the unit test and is to be read on the live page after deploy (manual check, step 1).
 - Lighthouse (mobile, live site, 26 Nov, before this change): `/` score 58, LCP 3.8 s (the hero photo, already `priority` and preloaded), TBT 2,640 ms of which about 2.8 s of main-thread time is unattributed; `/work/2-bedroom-apartment-malvern-east` score 99, LCP 2.0 s. The 13-second reading did not reproduce. No one-line fix; the blocking time needs its own look.
