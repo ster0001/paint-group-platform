@@ -24,6 +24,10 @@ export default function AreaMap({ model }: { model: AreaMapModel }) {
     let gone = false;
     loadGoogleMaps(key).then((lib) => {
       if (gone) return;
+      // Google reports a key it refuses for THIS site (the website restriction) only after the map is
+      // built, through this global, and paints its own grey "can't load Google Maps" box. Seen live on
+      // painthome.com.au, 29 Nov 2026. Go back to the drawing the moment it says so.
+      (window as Window & { gm_authFailure?: () => void }).gm_authFailure = () => { if (!gone) setLive(false); };
       const b = model.bounds;
       const bounds = new lib.LatLngBounds().extend({ lat: b.south, lng: b.west }).extend({ lat: b.north, lng: b.east });
       const map = new lib.Map(el, {
