@@ -49,6 +49,7 @@ import {
 } from "@/lib/wizard/policy";
 import { requiresSiteCheck } from "@/lib/wizard/ladder";
 import { reportError } from "@/lib/monitoring/report";
+import { inOperatingArea } from "@/lib/visits/operatingArea";
 import { ensureAccountAndProperty } from "@/lib/accounts/link";
 import { recordConsent } from "@/lib/accounts/consent";
 import { reconcileRoomAllowances, type AllowanceBlock } from "@/lib/wizard/allowances";
@@ -751,6 +752,22 @@ export async function POST(request: Request) {
   // never disagree the way they did. effectiveState, not state: a failed defect
   // read must not count as a condition photo.
   const siteCheck = requiresSiteCheck({ state: effectiveState });
+  // Tom, 29 Nov 2026: the operating area is the visit zones list. The first
+  // screen sends an out-of-area customer to the map page; this is the same
+  // question asked again where it cannot be skipped (a typed address while
+  // the lookup was down, a stale tab). A failed read is reported and never
+  // counts as "out of area".
+  let outOfOperatingArea = false;
+  if (isCustomerMode && actor.kind === "customer") {
+    try {
+      const where = state.address
+        ? { suburb: state.address.suburb, postcode: state.address.postcode, state: state.address.state }
+        : { suburb: state.customer?.suburb ?? "", postcode: state.customer?.postcode ?? "", state: "VIC" };
+      outOfOperatingArea = (await inOperatingArea(db, where)) === false;
+    } catch (e) {
+      reportError(e, { where: "wizard.submit.operatingArea" });
+    }
+  }
   const decision = evaluateGuardrails(
     answersFromState(state, segments),
     payload.totals.totalCents,
@@ -759,6 +776,7 @@ export async function POST(request: Request) {
     policy,
     serviceArea,
     tradeActor,
+    outOfOperatingArea,
   );
 
   // The proving-window baseline (Step 9): the wizard's ORIGINAL numbers,

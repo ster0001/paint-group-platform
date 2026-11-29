@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { useAddressLookup, type AddressSuggestion, type PickedAddress } from "@/app/components/useAddressLookup";
 import Chip from "./Chip";
+import { goOutOfArea } from "@/app/components/outOfArea";
 import { track } from "@/lib/analytics";
 import type { Mode, Scope } from "@/lib/marketing/estimateLink";
 import {
@@ -133,6 +134,8 @@ export default function AddressField({
 
   async function pick(s: AddressSuggestion) {
     const resolved = await resolve(s);
+    // Tom, 29 Nov 2026: outside the operating area stops here, on the page with the map.
+    if (resolved?.inServiceArea === false) { goOutOfArea(); return; }
     setValue(resolved ? resolved.address.formatted : [s.main, s.secondary].filter(Boolean).join(", "));
     setPicked(resolved?.address ?? null);
     track("address_selected", { where });
@@ -149,6 +152,7 @@ export default function AddressField({
     let text = value.trim();
     if (!p && suggestions.length > 0) {
       const r = await resolve(suggestions[0]);
+      if (r?.inServiceArea === false) { goOutOfArea(); return; }
       if (r) { p = r.address; text = r.address.formatted; setValue(text); setPicked(p); }
     }
     onSubmit(text, mode, scopeNow, p);

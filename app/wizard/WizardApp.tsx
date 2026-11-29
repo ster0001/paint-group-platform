@@ -80,6 +80,7 @@ import WizardHeader from "./WizardHeader";
 import { UI_FLAGS } from "@/lib/wizard/ui-flags";
 import { confirmAssistantFields, confirmAssistantStep } from "@/lib/wizard/describe";
 import { gateMessage, routeCommercial } from "@/lib/wizard/commercial";
+import { goOutOfArea, typedAddressInArea } from "@/app/components/outOfArea";
 import {
   DEFAULT_SEGMENTS, briefConfigFor, commercialSurfaceKeys, defaultBriefAnswers, defaultCommercialAnswers, isWarehouse, segmentByKey, segmentTiles,
   type BriefAnswers, type CommercialAnswers, type Segment,
@@ -417,6 +418,8 @@ export default function WizardApp({ roomTypes, substrates, mode = "internal", pr
    */
   const [quickDone, setQuickDone] = useState(false);
   const [quickOutOfArea, setQuickOutOfArea] = useState(false);
+  /** The typed suburb|postcode the operating-area check last passed, so Continue asks once per address. */
+  const areaCheckedRef = useRef("");
   /** C8 — the Save & book sheet, reachable from every screen. */
   const [bookOpen, setBookOpen] = useState(false);
   useEffect(() => {
@@ -1750,6 +1753,20 @@ export default function WizardApp({ roomTypes, substrates, mode = "internal", pr
         : "Which address should we price? Start typing and pick it from the list.");
       return;
     }
+    // Tom, 29 Nov 2026: a hand-typed suburb and postcode (no pick) is asked once here, before the second screen.
+    // Out of the operating area = the page with the map. "Cannot say" (our outage) carries on; the server judges again at submit.
+    if (quickStep === "start" && isCustomer && !state.address && state.customer) {
+      const key = `${state.customer.suburb.trim().toLowerCase()}|${state.customer.postcode.trim()}`;
+      if (areaCheckedRef.current !== key) {
+        const { suburb, postcode } = state.customer;
+        void typedAddressInArea(suburb, postcode).then((ok) => {
+          if (ok === false) { goOutOfArea(); return; }
+          areaCheckedRef.current = key;
+          quickNext();
+        });
+        return;
+      }
+    }
     /**
      * C12 — a COMMERCIAL place walks the segment screen, then the segment's
      * two screens (areas → job) on a range segment. The hand-off belongs to
@@ -2157,6 +2174,8 @@ export default function WizardApp({ roomTypes, substrates, mode = "internal", pr
         value={state.address ? state.address.formatted : quickAddress}
         onText={(text) => set({ title: text, address: null })}
         onPick={(a, inArea) => {
+          // Tom, 29 Nov 2026: a customer outside the operating area stops here, on the page with the map. Staff keep the note.
+          if (inArea === false && isCustomer) { goOutOfArea(); return; }
           setQuickOutOfArea(inArea === false);
           set({
             title: a.formatted,
@@ -2792,8 +2811,10 @@ function PageProperty({
             autoResolve={!state.address && !state.customer.suburb.trim() && initialAddressText.trim().length >= 3}
             onText={(text) => { setAddressText(text); set({ address: null }); }}
             onPick={(a, inArea) => {
+              // Tom, 29 Nov 2026: a customer outside the operating area stops here, on the page with the map.
+              if (inArea === false) { goOutOfArea(); return; }
               setAddressText(a.formatted);
-              setOutOfArea(inArea === false);
+              setOutOfArea(false);
               set({
                 address: a,
                 customer: { ...state.customer!, suburb: a.suburb || state.customer!.suburb, postcode: a.postcode || state.customer!.postcode },
