@@ -10,6 +10,13 @@
  */
 export const SMS_OPT_OUT = "Reply STOP to opt out";
 
+/**
+ * Why a marketing EMAIL was not sent when there is no customer account to hang its unsubscribe link on.
+ * A constant, because a sender may need to tell this apart from "the customer said no" (the lead chat
+ * still posts for this one, never for that one — Tom, 29 Nov 2026).
+ */
+export const NO_ACCOUNT_FOR_UNSUBSCRIBE = "Marketing email with no customer account for its unsubscribe link — not sent.";
+
 /** The text with "Reply STOP to opt out" on the end — unless the writer already said STOP in their own words. */
 export function withSmsOptOut(body: string): string {
   if (/\bSTOP\b/.test(body)) return body;

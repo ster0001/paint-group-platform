@@ -27,7 +27,8 @@ When a customer asks for a site visit, their property address decides what they 
 ## What the colours and labels mean
 - **Zone 1 to Zone 5** — the customer books one of that zone's slots.
 - **Pre-arranged** — no calendar; the customer asks for days that suit and you confirm a time.
-- **Out of area** — no calendar and no time request; the customer can send a message and is saved as a lead.
+- **Out of area** — no online quote at all (since 29 Nov 2026). As soon as a customer enters an address in an out-of-area suburb, or anywhere outside Victoria, on the homepage or in the estimator, they are taken to a page that says **We aren't in your area yet** with a map of where we work. An older estimate that already exists for an out-of-area address still gets no calendar and no time request; that customer can send a message.
+- **The customer's map** is drawn from this list: every suburb that is a zone or pre-arranged is shaded. Move a suburb in or out of **Out of area** and the map and the stop both change for the next customer.
 - **Far edge** — the outer-edge suburbs of Zone 3 and Zone 4 that are kept apart in the day.
 - **Reviewed: Not yet** (amber) — placed by the map outline, not yet looked at by you.
 - **Amber box at the top** — suburbs customers typed that are not in the list, waiting for a status.
@@ -36,6 +37,8 @@ When a customer asks for a site visit, their property address decides what they 
 - **A red line says the zones could not be loaded.** The database is behind the app. Run the newest migration, then reload.
 - **A suburb is not in the list.** Add it under **Add a suburb**. If a customer already hit it, it is in the amber box; adding it there also clears the Today card.
 - **The same suburb name is in two places.** That is two postcodes with one name (Hillside 3037 near Sydenham, Hillside 3875 in Gippsland). Each row is its own decision.
+
+- **A customer says they were turned away but should not have been.** Check their suburb and postcode under **Check an address**. If it says Out of area, change the suburb's status; they can then enter the address again. A suburb the list does not know is never turned away: it shows in the amber box instead.
 
 ## Related
 - `estimator/staff` — the online estimate the customer books from.

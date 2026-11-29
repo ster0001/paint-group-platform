@@ -24,15 +24,22 @@ const SECRET = process.env.CRON_SECRET ?? "";
 const hours = (h: number) => new Date(Date.now() - h * 3_600_000).toISOString();
 const KEYS = ["lead_range_reminder", "lead_range_nudge", "lead_range_human"];
 
-type Seeded = { estId: string; draftId: string; token: string; phone: string };
+type Seeded = { estId: string; draftId: string; token: string; phone: string; accountId: string | null };
 
-async function seedLead(tag: string, rangeHoursAgo: number): Promise<Seeded> {
+async function seedLead(tag: string, rangeHoursAgo: number, withAccount = true): Promise<Seeded> {
   const token = `seq${tag}${run}${randomBytes(12).toString("hex")}`;
   const phone = `04${String(parseInt(randomBytes(4).toString("hex"), 16)).padStart(8, "0").slice(0, 8)}`;
   const snapshot = { version: 1, kind: "lead", rangeLoCents: 640_000, rangeHiCents: 790_000, parts: null, jobType: "interior", firstName: `Seq${tag}`, address: `${tag} Sequence Street, Fairfield VIC 3078`, biggerJob: false, pricedAt: hours(rangeHoursAgo) };
+  // A real lead has an account: the wizard's submit finds or creates one from the captured email
+  // (ensureAccountAndProperty). Since 26 Nov 2026 a marketing email with no account for its unsubscribe
+  // link is not sent, so a lead seeded without one is a lead the product never makes.
+  const email = `seq${tag}.${run}@lead-sequence.invalid`;
+  const acc = withAccount ? await db!.from("accounts").insert({ email, name: `Seq${tag} Tester` }).select("id").single() : null;
+  if (acc?.error) throw new Error(acc.error.message);
+  const accountId = (acc?.data?.id as string | undefined) ?? null;
   const est = await db!.from("estimates").insert({
-    title: `${tag} Sequence Street`, status: "draft", source: "customer_intake", level_of_finish: 3, share_token: token, lead_snapshot: snapshot,
-    builder_state: { blocks: [], modSel: {}, materials: {}, contact: { name: `Seq${tag} Tester`, email: `seq${tag}.${run}@lead-sequence.invalid`, phone } },
+    title: `${tag} Sequence Street`, status: "draft", source: "customer_intake", level_of_finish: 3, share_token: token, lead_snapshot: snapshot, account_id: accountId,
+    builder_state: { blocks: [], modSel: {}, materials: {}, contact: { name: `Seq${tag} Tester`, email, phone } },
   }).select("id").single();
   if (est.error) throw new Error(est.error.message);
   const draft = await db!.from("wizard_drafts").insert({
@@ -40,7 +47,7 @@ async function seedLead(tag: string, rangeHoursAgo: number): Promise<Seeded> {
     started_at: hours(rangeHoursAgo + 0.3), last_seen_at: hours(rangeHoursAgo), gate_completed_at: hours(rangeHoursAgo), range_shown_at: hours(rangeHoursAgo),
   }).select("id").single();
   if (draft.error) throw new Error(draft.error.message);
-  return { estId: est.data.id as string, draftId: draft.data.id as string, token, phone };
+  return { estId: est.data.id as string, draftId: draft.data.id as string, token, phone, accountId };
 }
 
 test.describe("Lead sequence L1–L3 — the walking skeleton", () => {
@@ -72,6 +79,12 @@ test.describe("Lead sequence L1–L3 — the walking skeleton", () => {
       await db.from("crm_events").delete().eq("wizard_draft_id", l.draftId);
       await db.from("wizard_drafts").delete().eq("id", l.draftId);
       await db.from("estimates").delete().eq("id", l.estId);
+      if (l.accountId) {
+        await db.from("automation_claims").delete().eq("entity_id", l.accountId);
+        await db.from("messages").delete().eq("account_id", l.accountId);
+        await db.from("crm_events").delete().eq("account_id", l.accountId);
+        await db.from("accounts").delete().eq("id", l.accountId);
+      }
     }
   });
 
@@ -98,6 +111,11 @@ test.describe("Lead sequence L1–L3 — the walking skeleton", () => {
     expect(aChat![0].body).toContain("Your range for A Sequence Street came out at $6,400–$7,900 inc. GST");
     const { count: aMail } = await db!.from("messages").select("id", { count: "exact", head: true }).eq("estimate_id", a.estId).eq("channel", "email").eq("direction", "out");
     expect(aMail).toBe(1);
+    // 26 Nov 2026: the email went (not suppressed) and carries the account's own unsubscribe link.
+    const { data: aMailRow, error: aMailErr } = await db!.from("messages").select("status, body_html").eq("estimate_id", a.estId).eq("channel", "email").eq("direction", "out").single();
+    if (aMailErr) throw new Error(aMailErr.message);
+    expect(aMailRow.status).not.toBe("suppressed");
+    expect(aMailRow.body_html as string).toContain("Unsubscribe");
     // …and no late L1 text: its moment was 23 hours ago.
     const { count: aSms } = await db!.from("messages").select("id", { count: "exact", head: true }).eq("estimate_id", a.estId).eq("channel", "sms");
     expect(aSms).toBe(0);
@@ -126,6 +144,36 @@ test.describe("Lead sequence L1–L3 — the walking skeleton", () => {
     const ctx = await browser.newContext({ viewport: { width: 390, height: 780 }, isMobile: true, hasTouch: true });
     const page = await ctx.newPage();
     await page.goto(`/e/${a.token}`);
+    await expect(page.getByTestId("lead-page")).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByTestId("lead-chat").locator(".chatrow.theirs .chatbody")).toContainText("came out at $6,400–$7,900 inc. GST", { timeout: 20_000 });
+    await ctx.close();
+  });
+
+  /**
+   * Tom, 29 Nov 2026: a lead with NO account (the account link at submit is best-effort) gets no marketing
+   * email — it has no unsubscribe link to carry — but the step is claimed, so before this the lead silently
+   * never heard from us. The chat message on their own page still posts, and the lead sees it.
+   */
+  test("a lead with no account: the email is held back, the chat message still reaches their page", async ({ request, browser }) => {
+    test.setTimeout(240_000);
+    const d = await seedLead("D", 25, false); leads.push(d);
+    const res = await request.get("/api/cron/campaign-sweep?only=leads", { headers: { Authorization: `Bearer ${SECRET}` }, timeout: 170_000 });
+    expect(res.status()).toBe(200);
+    expect(((await res.json()) as { leads: { error?: string } }).leads.error).toBeUndefined();
+
+    const { data: mail, error: mailErr } = await db!.from("messages").select("status").eq("estimate_id", d.estId).eq("channel", "email").eq("direction", "out");
+    if (mailErr) throw new Error(mailErr.message);
+    expect(mail).toHaveLength(1);
+    expect(mail![0].status).toBe("suppressed");
+
+    const { data: chat, error: chatErr } = await db!.from("estimate_messages").select("direction, body").eq("estimate_id", d.estId);
+    if (chatErr) throw new Error(chatErr.message);
+    expect(chat).toHaveLength(1);
+    expect(chat![0].body).toContain("Your range for D Sequence Street came out at $6,400–$7,900 inc. GST");
+
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 780 }, isMobile: true, hasTouch: true });
+    const page = await ctx.newPage();
+    await page.goto(`/e/${d.token}`);
     await expect(page.getByTestId("lead-page")).toBeVisible({ timeout: 30_000 });
     await expect(page.getByTestId("lead-chat").locator(".chatrow.theirs .chatbody")).toContainText("came out at $6,400–$7,900 inc. GST", { timeout: 20_000 });
     await ctx.close();

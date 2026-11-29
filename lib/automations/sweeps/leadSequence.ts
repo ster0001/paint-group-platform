@@ -18,7 +18,7 @@
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { automationByKey } from "../registry";
-import { outcomeWord, sendAutomation } from "../dispatch";
+import { emailHeldForNoAccount, outcomeWord, sendAutomation } from "../dispatch";
 import { claimRung } from "../reminders";
 import { timingFor } from "../decide";
 import { LEAD_STEPS, conversationAt, leadRangeWords, leadStepsDue, streetOf, type LeadStep, type LeadStepKey } from "../leadSequence";
@@ -201,7 +201,10 @@ async function sendStep(db: SupabaseClient, i: {
     ctx, now: i.now,
   });
   const word = outcomeWord(o);
-  if (word !== "sent" && word !== "not_configured") return false;
+  // Tom, 29 Nov 2026: a lead with no account gets no marketing email (it has no unsubscribe link to carry),
+  // but the step is already claimed — without this the lead silently never heard from us. The chat message
+  // on their own page still posts. A customer who said no (STOP, unsubscribed, switched off) gets neither.
+  if (word !== "sent" && word !== "not_configured" && !emailHeldForNoAccount(o)) return false;
   // The message itself, on the lead's chat, in the estimator's name.
   const { error } = await db.from("estimate_messages").insert({ estimate_id: lead.id, direction: "staff", body, author_name: estimator === "The team" ? null : estimator });
   if (error) { reportError(error, { where: "automations.leadSequence.chatRow", extra: { estimateId: lead.id, key: step.key } }); return false; }

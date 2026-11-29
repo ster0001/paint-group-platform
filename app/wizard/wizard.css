@@ -3129,3 +3129,8 @@
 /* Go-live check, 25 Nov 2026: the privacy line on the details step. */
 .wz .wz-privacy { margin: -10px 0 20px; }
 .wz .wz-privacy a, .wz .wzm-consent a { color: inherit; text-decoration: underline; }
+
+/* The operating-area map on /estimate/not-in-your-area (Tom, 29 Nov 2026): the drawing and, over it, the real map when the key is present. */
+.wz .wz-areamap { position: relative; width: 100%; margin: 22px 0 10px; border: 1px solid var(--line); border-radius: 18px; overflow: hidden; background: var(--panel2); }
+.wz .wz-areamap svg, .wz .wz-areamap .wz-areamap-live { position: absolute; inset: 0; width: 100%; height: 100%; }
+.wz .wz-areamap-label { font-family: var(--wz-sans); font-size: 13px; font-weight: 600; fill: #0d161c; paint-order: stroke; stroke: #fff; stroke-width: 3px; stroke-linejoin: round; }

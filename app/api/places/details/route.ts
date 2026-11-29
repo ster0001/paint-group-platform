@@ -6,6 +6,8 @@ import { getWizardActor } from "@/lib/supabase/guards";
 import { allowPublicPlaces } from "@/lib/places/publicLimit";
 import { serviceAreaFromSettings } from "@/lib/wizard/policy";
 import { clampAddress } from "@/lib/wizard/state";
+import { inOperatingArea } from "@/lib/visits/operatingArea";
+import { reportError } from "@/lib/monitoring/report";
 
 /**
  * A1: resolve a selected suggestion into the structured address, and run the
@@ -80,6 +82,19 @@ export async function POST(request: Request) {
       const { data: row } = await db.from("settings").select("value").eq("key", "service_area").maybeSingle();
       const postcodes = serviceAreaFromSettings(row?.value);
       inServiceArea = postcodes.length === 0 ? null : postcodes.includes(address.postcode);
+    }
+    // Tom, 29 Nov 2026: the operating area is the visit zones list ("the same
+    // as the distance we travel for estimates"). Out of area there is out of
+    // area here, whatever the postcode list says. A failed read is reported
+    // and answers nothing: our outage never turns a customer away.
+    if (db && inServiceArea !== false) {
+      try {
+        const inZone = await inOperatingArea(db, { suburb: address.suburb, postcode: address.postcode, state: address.state });
+        if (inZone === false) inServiceArea = false;
+        else if (inZone === true && inServiceArea === null) inServiceArea = true;
+      } catch (e) {
+        reportError(e, { where: "places.details.operatingArea" });
+      }
     }
 
     return NextResponse.json({ address, inServiceArea });

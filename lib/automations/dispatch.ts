@@ -31,6 +31,7 @@ import { reportError } from "@/lib/monitoring/report";
 import { createServiceClient } from "@/lib/supabase/service";
 import { stillNeeded } from "./stillNeeded";
 import { realOnly } from "@/lib/demo/scope";
+import { NO_ACCOUNT_FOR_UNSUBSCRIBE } from "@/lib/messaging/optOut";
 
 export type AutomationSend = {
   key: string;
@@ -54,6 +55,17 @@ export function outcomeWord(o: DispatchOutcome): string {
     return "failed";
   }
   return o.outcome;
+}
+/**
+ * The email was held back ONLY because there is no customer account for its unsubscribe link — not because
+ * the customer said no, switched it off, or the send failed. Tom, 29 Nov 2026: a lead's chat message on their
+ * own page still posts in this case (it is not an email and needs no unsubscribe link); in every other
+ * suppressed case it does not.
+ */
+export function emailHeldForNoAccount(o: DispatchOutcome): boolean {
+  if (o.outcome !== "sent") return false;
+  const rs = Object.values(o.results);
+  return rs.length > 0 && rs.every((r) => r && r.status === "suppressed" && r.message === NO_ACCOUNT_FOR_UNSUBSCRIBE);
 }
 /** Sent, or safely on its way (queued / held) — the guard should stand. */
 export function dispatched(o: DispatchOutcome): boolean {

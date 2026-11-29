@@ -14,7 +14,7 @@
  *   TWILIO_ACCOUNT_SID / TWILIO_AUTH_TOKEN / TWILIO_FROM — SMS sender (number in E.164, or alphanumeric ID)
  */
 
-import { unsubscribeHeaders, withEmailUnsubscribe, withSmsOptOut } from "./optOut";
+import { NO_ACCOUNT_FOR_UNSUBSCRIBE, unsubscribeHeaders, withEmailUnsubscribe, withSmsOptOut } from "./optOut";
 import { unsubscribeUrl } from "@/lib/campaigns/send";
 import { htmlToPlain, newReplyToken, recordMessage, replyAddress, resolveAccount, type MessageContext } from "./record";
 import { marketingRefusal } from "./consent";
@@ -132,7 +132,7 @@ export async function sendEmail(opts: {
   let html = opts.html;
   let headers: Record<string, string> | undefined;
   if (!off && opts.ctx?.marketing === true) {
-    if (!gate.accountId) off = "Marketing email with no customer account for its unsubscribe link — not sent.";
+    if (!gate.accountId) off = NO_ACCOUNT_FOR_UNSUBSCRIBE;
     else {
       const url = unsubscribeUrl(gate.accountId);
       html = withEmailUnsubscribe(html, url);
