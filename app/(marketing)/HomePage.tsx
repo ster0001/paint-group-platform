@@ -20,7 +20,8 @@ import { getSiteLogo, getWebsiteContent } from "@/lib/marketing/siteContent";
 import { getSiteCopy } from "@/lib/marketing/siteCopy";
 import { audiencePrefix, commercialDomain, otherAudienceHref, residentialOrigin, type Audience } from "@/lib/marketing/audience";
 import { text } from "@/lib/marketing/copy";
-import type { SiteCopy } from "@/lib/marketing/copy/schema";
+import { FAQ_SLOTS, type SiteCopy } from "@/lib/marketing/copy/schema";
+import CostGuide from "./_sections/CostGuide";
 import { brandView } from "@/lib/marketing/brand";
 import { getBrand } from "@/lib/marketing/brandServer";
 import type { GhostExample } from "@/lib/marketing/ghostEstimator";
@@ -72,6 +73,7 @@ function copyFor(c: SiteCopy, audience: Audience) {
     hero: { kicker: t("hero", "kicker"), h1Lines: t("hero", "h1").split("\n").map((l) => l.trim()).filter(Boolean), lead: t("hero", "lead"), talkLine: t("hero", "talk_line"), labels, examples },
     steps: { h2: t("how_it_works", "h2"), steps: [1, 2, 3, 4].map((n) => ({ title: t("how_it_works", `step_${n}_title`), body: t("how_it_works", `step_${n}_body`) })), talkLine: t("how_it_works", "talk_line") },
     jobs: { kicker: t("jobs", "kicker"), h2: t("jobs", "h2"), lead: t("jobs", "lead"), allLink: t("jobs", "all_link") },
+    cost: { kicker: t("cost", "kicker"), h2: t("cost", "h2"), lead: t("cost", "lead"), insideLabel: t("cost", "inside_label"), outsideLabel: t("cost", "outside_label"), otherLabel: t("cost", "other_label"), closing: t("cost", "closing") },
     promise: { kicker: t("promise", "kicker"), h2: t("promise", "h2"), lead: t("promise", "lead"), panelKicker: t("promise", "panel_kicker"),
       rows: [1, 2, 3, 4].map((n) => ({ title: t("promise", `row_${n}_title`), sub: t("promise", `row_${n}_sub`), heading: t("promise", `row_${n}_heading`), note: t("promise", `row_${n}_note`) })) },
     story: { kicker: t("story", "kicker"), h2: t("story", "h2"), lead: t("story", "lead"), phoneAddress: t("story", "phone_address"), phoneMeta: t("story", "phone_meta"), signedLine: t("story", "signed_line"),
@@ -80,7 +82,7 @@ function copyFor(c: SiteCopy, audience: Audience) {
     painters: { h2: t("painters", "h2"), lead: t("painters", "lead"), rules: [1, 2, 3, 4].map((n) => t("painters", `rule_${n}`)) },
     trade: { kicker: t("trade", "kicker"), h2: t("trade", "h2"), lead: t("trade", "lead"), cta1: t("trade", "cta_1"), cta2: t("trade", "cta_2") },
     reviews: { h2: t("reviews", "h2"), fallbackH2: t("reviews", "fallback_h2"), lead: t("reviews", "lead") },
-    faq: { h2: t("faq", "h2"), entries: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => ({ q: t("faq", `q_${n}`), a: t("faq", `a_${n}`) })).filter((e) => e.q) as FaqEntry[] },
+    faq: { h2: t("faq", "h2"), entries: FAQ_SLOTS.map((n) => ({ q: t("faq", `q_${n}`), a: t("faq", `a_${n}`) })).filter((e) => e.q) as FaqEntry[] },
     cta: { h2: t("cta", "h2"), callLine: t("cta", "call_line"), labels },
     nav: {
       links: navLinks,
@@ -143,6 +145,8 @@ export default async function HomePage({ audience }: { audience: Audience }) {
           <Hero heroPhoto={heroPhoto} copy={c.hero} />
           <HowItWorks copy={c.steps} brand={brand} />
           <RealJobs audience={audience} copy={c.jobs} prefix={prefix} maxHighCents={maxHighCents} />
+          {/* Tom, 29 Nov 2026: what a house costs to paint, answered with Paint Home's own finished jobs. */}
+          {painthome && <CostGuide jobs={paintHomeJobs(phJobs)} copy={c.cost} prefix={prefix} />}
           {business && <Trade copy={c.trade} promoted />}
           <PromiseSection variationPhotos={content.promisePhotos} copy={c.promise} />
           <Story photos={content.storyPhotos} copy={c.story} />

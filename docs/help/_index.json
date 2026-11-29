@@ -740,6 +740,7 @@
         "app/(marketing)/painthome/page.tsx",
         "app/(marketing)/_sections/Hero.tsx",
         "app/(marketing)/_sections/Footer.tsx",
+        "app/(marketing)/_sections/CostGuide.tsx",
         "app/(marketing)/_components/NotFoundView.tsx",
         "lib/marketing/legacyRedirects.ts",
         "app/wizard/Reveal.tsx",
@@ -757,6 +758,8 @@
       "verified_at_commit": null,
       "sources": [
         "app/(app)/settings/PaintHomeWebsiteSettings.tsx",
+        "app/(marketing)/_sections/CostGuide.tsx",
+        "lib/marketing/copy/schema.ts",
         "lib/showcase/queries.ts",
         "lib/showcase/actions.ts",
         "lib/wizard/publicFlag.ts",

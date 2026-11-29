@@ -20,6 +20,9 @@ import { serviceClient } from "../fixtures/woLoop";
  *     suburb list and no rating, FAQ questions as H3, no empty alt text
  *  7. a job page: BreadcrumbList, a described photo for every image
  *  8. nothing about Paint Group's index settings or the blocked areas moved
+ *  9. the home page answers "how much does it cost to paint a house": a
+ *     section listing Paint Home's own finished jobs with their price
+ *     ranges, and the question in the FAQ and its schema (Tom, 29 Nov 2026)
  *
  * P9 was REPLACED by Tom on 29 Nov 2026: a job ticked "show on Paint Home"
  * is Paint Home's own in search — listed on its /work, indexable with a
@@ -251,6 +254,34 @@ for (const size of [{ name: "phone", viewport: { width: 390, height: 780 }, isMo
       for (const a of alts) expect(a).toContain("Malvern East");
       expect(alts[2]).toContain("Living room");
       await expectDescribedImages(page);
+    });
+
+    test("9 · home answers what a house costs to paint: real jobs with their ranges, and the question in the FAQ", async ({ page, request, baseURL }) => {
+      test.skip(!db, "needs SUPABASE_SERVICE_ROLE_KEY");
+      test.setTimeout(150_000);
+      // The home page regenerates every 60 s: reload until the ticked fixture is in the cost section.
+      await expect.poll(async () => {
+        await page.goto(`${ph}/?v=${Date.now()}`);
+        return page.locator(`#cost a[href="/work/${slug}"]`).count();
+      }, { timeout: 120_000, intervals: [3_000] }).toBe(1);
+      await dismiss(page);
+      const cost = page.locator("#cost");
+      await expect(cost.getByRole("heading", { level: 2 })).toContainText(/how much does it cost to paint/i);
+      const row = cost.locator(`a[href="/work/${slug}"]`);
+      await expect(row).toContainText(`E2E two bedroom apartment ${run}`);
+      await expect(row).toContainText("Malvern East");
+      await expect(row).toContainText("$3,400 – $3,900");
+      // A job that is not ticked for Paint Home is not offered (its page is a 404 here).
+      await expect(cost.locator(`a[href="/work/${hidden}"]`)).toHaveCount(0);
+      await expect(cost).toContainText("inc. GST");
+      await expect(cost).not.toContainText(/exact/i);
+      // The question is asked and answered in the FAQ, and in the FAQ schema.
+      await expect(page.locator("#faq summary h3").filter({ hasText: /how much does it cost to paint/i })).toHaveCount(1);
+      const html = await (await get(request, `/?v=${Date.now()}`)).text();
+      const faq = ofType(html, "FAQPage") as { mainEntity: Array<{ name: string }> } | undefined;
+      expect(faq?.mainEntity.some((q) => /how much does it cost to paint/i.test(q.name))).toBe(true);
+      // Paint Home only: the homes site has no such section.
+      expect(await (await request.get(`${baseURL}/`)).text()).not.toContain('id="cost"');
     });
 
     test("8 · the Paint Group site and the blocked areas are as they were", async ({ request, baseURL }) => {

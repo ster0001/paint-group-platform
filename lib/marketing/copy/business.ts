@@ -42,6 +42,8 @@ export const BUSINESS_COPY: SiteCopy = {
     step_4_body: "Photo updates as the job runs, a walkthrough at the end, then the invoice. Every property you manage sits under one login.",
     talk_line: "Rather talk to a person first?",
   },
+  // Paint Home only (29 Nov 2026); this site has no cost section.
+  cost: { kicker: "", h2: "", lead: "", inside_label: "", outside_label: "", other_label: "", closing: "" },
   jobs: {
     kicker: "Commercial jobs · real prices · inc. GST",
     h2: "What Melbourne properties actually cost to paint.",

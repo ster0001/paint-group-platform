@@ -80,7 +80,7 @@ test.describe("Paint Home — brand and words (sessions 1–2)", () => {
     // times (nav small print, reviews credit, the FAQ sentence, footer); none of
     // the banned words outside the big-job answer
     const faq = page.locator("#faq details");
-    await expect(faq).toHaveCount(10);
+    await expect(faq).toHaveCount(11); // 29 Nov 2026: plus "How much does it cost to paint my house?"
     await expect(faq.first().locator("summary")).toHaveText("Who is Paint Home?");
     await expect(faq.nth(4).locator("summary")).toHaveText("My job is larger than a few rooms. Can you still help?");
     const text = (await page.locator(".shopfront").textContent()) ?? "";
@@ -101,7 +101,7 @@ test.describe("Paint Home — brand and words (sessions 1–2)", () => {
     expect(lb?.name).toBe("Paint Home");
     expect(lb?.parentOrganization?.["@id"]).toBe("https://paintgroup.com.au/#business");
     const faqLd = ld.find((x) => x["@type"] === "FAQPage") as { mainEntity: unknown[] } | undefined;
-    expect(faqLd?.mainEntity).toHaveLength(10);
+    expect(faqLd?.mainEntity).toHaveLength(11);
     expect(await page.locator("link[rel='canonical']").getAttribute("href")).toMatch(/^https:\/\/painthome\.com\.au\/?$/);
 
     // address → See my price → the wizard, tagged with the brand and the scope

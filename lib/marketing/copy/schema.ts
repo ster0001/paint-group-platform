@@ -7,7 +7,7 @@ import type { Audience } from "../audience";
  * others. `kind` decides the editor control; "markdown" keys render through
  * lib/marketing/md.ts (paragraphs, bold, links — nothing else).
  */
-export const SECTIONS = ["nav", "hero", "estimator_examples", "how_it_works", "jobs", "promise", "story", "live", "painters", "trade", "reviews", "faq", "cta", "meta"] as const;
+export const SECTIONS = ["nav", "hero", "estimator_examples", "how_it_works", "jobs", "cost", "promise", "story", "live", "painters", "trade", "reviews", "faq", "cta", "meta"] as const;
 export type Section = (typeof SECTIONS)[number];
 
 export type FieldKind = "text" | "textarea" | "markdown";
@@ -17,9 +17,12 @@ const f = (section: Section, key: string, label: string, kind: FieldKind = "text
 
 export const SECTION_LABEL: Record<Section, string> = {
   nav: "Navigation", hero: "Hero", estimator_examples: "Self-typing estimator", how_it_works: "How it works",
-  jobs: "Real jobs, real prices", promise: "Our promise", story: "Progress story", live: "Live strip",
+  jobs: "Real jobs, real prices", cost: "What it costs (Paint Home)", promise: "Our promise", story: "Progress story", live: "Live strip",
   painters: "Who'll be painting", trade: "Trade lane", reviews: "Reviews", faq: "FAQ", cta: "Closing CTA", meta: "Page title and description",
 };
+
+/** How many questions the FAQ can hold (twelve since 29 Nov 2026; the page shows the ones that are filled in). */
+export const FAQ_SLOTS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] as const;
 
 export const CONTENT_FIELDS: readonly Field[] = [
   f("nav", "link_1_label", "Link 1"), f("nav", "link_1_href", "Link 1 goes to"),
@@ -51,6 +54,12 @@ export const CONTENT_FIELDS: readonly Field[] = [
 
   f("jobs", "kicker", "Kicker"), f("jobs", "h2", "Heading"), f("jobs", "lead", "Lead", "markdown"), f("jobs", "all_link", "All jobs link"),
 
+  // Tom, 29 Nov 2026 — Paint Home's home page answers "how much does it cost to paint my house": the words
+  // over its own finished jobs and their price ranges (app/(marketing)/_sections/CostGuide.tsx).
+  f("cost", "kicker", "Kicker"), f("cost", "h2", "Heading (the question people search)"), f("cost", "lead", "Lead", "markdown"),
+  f("cost", "inside_label", "Heading over the inside jobs"), f("cost", "outside_label", "Heading over the outside jobs"), f("cost", "other_label", "Heading over any other jobs"),
+  f("cost", "closing", "Line under the lists", "markdown"),
+
   f("promise", "kicker", "Kicker"), f("promise", "h2", "Heading"), f("promise", "lead", "Lead"),
   f("promise", "panel_kicker", "Panel kicker"),
   ...[1, 2, 3, 4].flatMap((n) => [
@@ -76,7 +85,7 @@ export const CONTENT_FIELDS: readonly Field[] = [
   f("reviews", "h2", "Heading"), f("reviews", "fallback_h2", "Heading when business reviews run short"), f("reviews", "lead", "Lead (optional)"),
 
   f("faq", "h2", "Heading"),
-  ...[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].flatMap((n) => [f("faq", `q_${n}`, `Question ${n}${n > 8 ? " (optional)" : ""}`), f("faq", `a_${n}`, `Answer ${n}`, "markdown")]),
+  ...FAQ_SLOTS.flatMap((n) => [f("faq", `q_${n}`, `Question ${n}${n > 8 ? " (optional)" : ""}`), f("faq", `a_${n}`, `Answer ${n}`, "markdown")]),
 
   f("cta", "h2", "Heading"), f("cta", "call_line", "Or call line (after the number)"),
 
@@ -107,6 +116,9 @@ export type CopySet = { audience: Audience; copy: SiteCopy };
 export function optionalKeys(audience: Audience = "home"): Set<string> {
   const out = new Set<string>(["story.beat_9", "reviews.lead", "faq.q_9", "faq.a_9", "faq.q_10", "faq.a_10", "estimator_examples.example_4_address", "estimator_examples.example_4_price", "estimator_examples.example_4_time"]);
   for (const n of [1, 2, 3, 4]) out.add(`estimator_examples.example_${n}_scope`);
+  for (const n of [11, 12]) { out.add(`faq.q_${n}`); out.add(`faq.a_${n}`); }
+  // The cost section is Paint Home's; the other two sets leave it blank.
+  if (audience !== "painthome") for (const f of CONTENT_FIELDS) if (f.section === "cost") out.add(`${f.section}.${f.key}`);
   if (audience === "painthome") {
     for (const f of CONTENT_FIELDS) if (f.section === "trade") out.add(`${f.section}.${f.key}`);
     for (const k of ["nav.other_audience_label", "hero.chip_home", "hero.chip_business", "reviews.fallback_h2"]) out.add(k);
