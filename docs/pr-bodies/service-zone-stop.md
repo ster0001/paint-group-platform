@@ -23,7 +23,7 @@ Nothing to paste.
 
 ## Not verified / for Tom
 1. **The real map under the shading.** Where `NEXT_PUBLIC_GOOGLE_MAPS_BROWSER_KEY` is present the shading is laid over a Google map (streets, the bay). The test stack has no key, so only the plain drawing was seen. If the key's website restrictions do not include paintgroup.com.au and painthome.com.au, the page quietly keeps the plain drawing.
-2. **Pre-arranged suburbs count as in the zone** (we do travel there, by arrangement). Say if they should be stopped too.
+2. **Pre-arranged suburbs count as in the zone.** Ruled by Tom, 29 Nov 2026: they stay in.
 3. The page has no "tell me when you reach my area" form. Out-of-area people are no longer saved as leads at this point, because they never reach a contact screen.
 4. Estimates that already exist for an out-of-area address are untouched.
 
