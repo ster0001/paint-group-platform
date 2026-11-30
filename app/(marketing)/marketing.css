@@ -175,6 +175,18 @@ html:has(.mk) { scroll-behavior: smooth; }
 
 /* /work + 404 */
 .mk .work-h1 { font-size: clamp(32px, 4.4vw, 56px); max-width: 18ch; }
+/* Paint Home's "what it costs" section (29 Nov 2026): the question as the heading, finished jobs and their ranges under it. */
+.mk .cost-h2 { max-width: 24ch; }
+.mk .cost-groups { display: grid; gap: 32px; margin-top: 36px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); }
+.mk .cost-list { list-style: none; margin: 14px 0 0; padding: 0; border-top: 1px solid var(--color-lline); }
+.mk .cost-list li { border-bottom: 1px solid var(--color-lline); }
+.mk .cost-list a { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding: 14px 0; }
+.mk .cost-list a:hover b { text-decoration: underline; }
+.mk .cost-job { display: grid; gap: 4px; min-width: 0; }
+.mk .cost-list .meta { font-family: var(--font-martian), ui-monospace, monospace; font-size: 12px; color: var(--color-tmut); }
+.mk .cost-list .price { font-family: var(--font-martian), ui-monospace, monospace; font-size: 15px; white-space: nowrap; }
+.mk .cost-note { margin-top: 16px; color: var(--color-tmut); font-size: 12px; }
+.mk .cost-closing { margin-top: 20px; }
 .mk .work-filters { display: grid; gap: 10px; margin-top: 32px; }
 .mk .light .chip { background: #fff; border-color: var(--color-lline); color: var(--color-tink); }
 .mk .light .chip[aria-pressed="true"] { background: var(--color-ink); color: var(--color-text); border-color: var(--color-ink); }

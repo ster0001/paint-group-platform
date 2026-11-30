@@ -47,6 +47,10 @@ describe("Paint Home copy (brief §1a, §4)", () => {
     expect(PAINTHOME_COPY.hero.chip_business).toBe("");
     expect(PAINTHOME_COPY.faq.q_1).toBe("Who is Paint Home?");
     expect(PAINTHOME_COPY.faq.q_10).toBeTruthy();
+    // 29 Nov 2026: the eleventh asks what people search, and the cost section's heading is that question.
+    expect(PAINTHOME_COPY.faq.q_11).toBe("How much does it cost to paint my house?");
+    expect(PAINTHOME_COPY.cost.h2).toMatch(/^How much does it cost to paint a house/);
+    for (const v of [...Object.values(PAINTHOME_COPY.cost), PAINTHOME_COPY.faq.a_11]) { expect(v).not.toMatch(/exact|\$\d/i); }
     expect(Object.values(PAINTHOME_COPY.trade).every((v) => v === "")).toBe(true);
     expect(PAINTHOME_COPY.nav.other_audience_label).toBe("");
     expect(PAINTHOME_COPY.nav.link_3_href).toBe("#painters");

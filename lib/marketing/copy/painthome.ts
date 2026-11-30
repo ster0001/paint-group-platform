@@ -53,6 +53,18 @@ export const PAINTHOME_COPY: SiteCopy = {
     lead: "Finished homes across Melbourne, with the price each one came to. Choose one like yours and we'll start your estimate from it.",
     all_link: "All jobs →",
   },
+  // Tom, 29 Nov 2026: the home page answers the search "how much does it cost to paint my house". The heading
+  // is the question as people type it; the answer is our own finished jobs and what each came to. No figure is
+  // written here, so nothing goes stale: the ranges are read from the jobs.
+  cost: {
+    kicker: "What it costs · finished jobs · inc. GST",
+    h2: "How much does it cost to paint a house in Melbourne?",
+    lead: "It depends on three things: the size of the home, what is being painted, and the condition of the surfaces. Guides give averages. These are homes we have painted and the price range each one came to, inc. GST.",
+    inside_label: "Inside",
+    outside_label: "Outside",
+    other_label: "Other jobs",
+    closing: "Your home will differ. [Enter your address](#top) to see a price range for yours in a couple of minutes. One short call confirms it.",
+  },
   promise: {
     kicker: "Our promise · in writing, before we start",
     h2: "Four things in writing before we start.",
@@ -129,6 +141,8 @@ export const PAINTHOME_COPY: SiteCopy = {
     a_9: "A deposit when your price is signed off, and the balance after you've walked the job with us and approved it. Not before.",
     q_10: "What does the guarantee cover?",
     a_10: "Our workmanship, for two years from sign-off. If the finish fails because of how it was applied, we come back and fix it. The guarantee and our $20M public liability certificate sit in your account.",
+    q_11: "How much does it cost to paint my house?",
+    a_11: "It depends on the size of your home, what is being painted and the condition of the surfaces. The finished jobs on this page show what real Melbourne homes came to, inc. GST. For your own price, enter your address at the top of the page. A guide range appears in a couple of minutes and the full price takes about ten, confirmed on one short call.",
   },
   cta: {
     h2: "See your price today.",
