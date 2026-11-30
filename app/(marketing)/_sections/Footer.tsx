@@ -2,7 +2,6 @@ import Link from "next/link";
 import CookieSettingsLink from "../_components/CookieSettingsLink";
 import PaintHomeLogo from "../_components/PaintHomeLogo";
 import { BRAND_DEFAULTS, type Brand } from "@/lib/marketing/brand";
-import { estimateHref } from "@/lib/marketing/estimateLink";
 
 /**
  * §4.14 — as the prototype. Service and legal pages are not in this brief
@@ -13,12 +12,14 @@ import { estimateHref } from "@/lib/marketing/estimateLink";
  *
  * Paint Home (brief §4, footer row): its own block — the full mark, the
  * tagline, the one "Powered by Paint Group" credit and the Enlvn legal line;
- * Services: Apartments & units · Interiors · Exteriors · Bigger jobs (⚑ P11:
- * the wizard, which hands a big job on itself). No Paint Group column, no
+ * Services: Apartments & units · Interiors · Exteriors · Bigger jobs (all four open the
+ * home page's address box; ⚑ P11: the wizard hands a big job on itself). No Paint Group column, no
  * "For business", no link to paintgroup.com.au.
  */
 export default function Footer({ brand = BRAND_DEFAULTS.paintgroup, prefix = "" }: { brand?: Brand; prefix?: string }) {
   if (brand.key === "painthome") {
+    /** The home page's address box (the hero is `#top`), from any Paint Home page. */
+    const startHref = `${prefix}/#top`;
     return (
       <footer data-testid="footer-painthome">
         <div>
@@ -31,11 +32,13 @@ export default function Footer({ brand = BRAND_DEFAULTS.paintgroup, prefix = "" 
         </div>
         <div>
           <b>Services</b>
-          {/* Go-live check, 25 Nov 2026: these three went to `#`. Until the service pages exist they start the estimate. */}
-          <Link href={estimateHref("", "home", { src: "painthome_home_footer", brand: "painthome" })}>Apartments &amp; units</Link>
-          <Link href={estimateHref("", "home", { src: "painthome_home_footer", brand: "painthome" })}>Interiors</Link>
-          <Link href={estimateHref("", "home", { src: "painthome_home_footer", brand: "painthome" })}>Exteriors</Link>
-          <Link href={estimateHref("", "home", { src: "painthome_home_footer", brand: "painthome" })} data-testid="footer-bigger-jobs">Bigger jobs</Link>
+          {/* Tom, 30 Nov 2026: these opened the estimator with NO address, which for a returning visitor reopened
+              their last half-finished estimate ("the old wizard"). Until the service pages exist they open the
+              address box at the top of the home page, the one way into a price on Paint Home. */}
+          <Link href={startHref}>Apartments &amp; units</Link>
+          <Link href={startHref}>Interiors</Link>
+          <Link href={startHref}>Exteriors</Link>
+          <Link href={startHref} data-testid="footer-bigger-jobs">Bigger jobs</Link>
         </div>
         <div>
           <b>Company</b>

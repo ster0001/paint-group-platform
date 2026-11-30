@@ -27,6 +27,8 @@ Everything we send about a Paint Home job comes from Paint Home: the estimate, t
 - **Powered by Paint Group** (under the reviews and in the footer) — Paint Home is run by Paint Group. The reviews you see are Paint Group's Google reviews, and the two-year guarantee and the public liability insurance are the same documents.
 - **Enlvn Pty Ltd trading as Paint Home** — the legal entity behind both names.
 
+- **Services** (in the footer: Apartments & units, Interiors, Exteriors, Bigger jobs) — each one takes you to the address box at the top of the home page (since 30 Nov 2026). Type your address there and tap **See my price** to start. They no longer open the estimator directly.
+
 ## If something goes wrong
 - **My job is larger than a few rooms.** Enter the address anyway. If it is more than can be priced from your phone, the price screen says so and offers a site visit instead of a call. Everything you have entered is kept; the Paint Group team, who look after larger jobs, will be in touch.
 - **I only want a rough idea of the cost first.** On the home page, under the three job photos, "How much does it cost to paint a house in Melbourne?" lists homes we have finished with the price range each came to, inc. GST. Open one that looks like yours, or type your address for a price of your own.
