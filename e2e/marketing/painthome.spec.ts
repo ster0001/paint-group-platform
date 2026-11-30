@@ -71,7 +71,8 @@ test.describe("Paint Home — brand and words (sessions 1–2)", () => {
     await expect(page.getByTestId("footer-powered-by")).toHaveText("Powered by Paint Group");
     await expect(page.getByTestId("footer-legal")).toHaveText("Enlvn Pty Ltd trading as Paint Home");
     await expect(page.getByTestId("reviews-powered-by")).toContainText("Powered by Paint Group · reviews on Google");
-    await expect(page.getByTestId("footer-bigger-jobs")).toHaveAttribute("href", /\/estimate\?.*brand=painthome/);
+    // Tom, 30 Nov 2026: the Services links open the address box, never the estimator with no address.
+    await expect(page.getByTestId("footer-bigger-jobs")).toHaveAttribute("href", "/#top");
     expect(await page.locator("a[href*='paintgroup.com.au']").count()).toBe(0);
     // Tom, 25 Nov 2026: no "this month" tiles on Paint Home until the figures are real.
     await expect(page.locator("#live")).toHaveCount(0);
