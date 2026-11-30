@@ -27,7 +27,7 @@ export default async function LegalPage({ title, updated, children, ctx }: { tit
   return (
     <AudienceProvider audience={audience} brand={brandView(brand)}>
       <div className="shopfront" data-brand={brand.key}>
-        <Nav logoUrl={logoUrl} brand={brand} copy={{ links: [{ label: "Real jobs, real prices", href: "/work" }, { label: "How it works", href: "/#how" }, { label: "Reviews", href: "/#reviews" }], otherLabel: "", otherHref: "", cta: "See my price", prefix }} />
+        <Nav logoUrl={logoUrl} brand={brand} homeHref={prefix || "/"} copy={{ links: [{ label: "Real jobs, real prices", href: "/work" }, { label: "How it works", href: "/#how" }, { label: "Reviews", href: "/#reviews" }], otherLabel: "", otherHref: "", cta: "See my price", prefix }} />
         <main className="sec light legal" data-testid="legal-page">
           <div className="wrap">
             <div className="mono" style={{ color: "var(--color-tmut)", marginBottom: 12 }}>{brand.name}{updated ? ` \u00b7 updated ${updated}` : ""}</div>
@@ -35,8 +35,8 @@ export default async function LegalPage({ title, updated, children, ctx }: { tit
             <div className="legal-body">{children}</div>
           </div>
         </main>
-        <Footer brand={brand} prefix={prefix} />
-        <CallBar />
+        <Footer brand={brand} prefix={prefix} homeHref={prefix || "/"} />
+        <CallBar homeHref={prefix || "/"} />
       </div>
     </AudienceProvider>
   );

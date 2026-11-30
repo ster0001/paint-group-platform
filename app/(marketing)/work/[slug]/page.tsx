@@ -118,12 +118,12 @@ export default async function WorkJobPage({ params }: { params: Promise<{ slug: 
   return (
     <AudienceProvider audience={audience} brand={brandView(brand)}>
       <div className="shopfront" data-brand={brand.key}>
-        <Nav logoUrl={logoUrl} brand={brand} copy={{ links: [{ label: "Real jobs, real prices", href: "/work" }, { label: "How it works", href: "/#how" }, { label: "Reviews", href: "/#reviews" }], otherLabel: painthome ? "" : audience === "home" ? "For business →" : "For homes →", otherHref: otherAudienceHref(audience), cta: "See my price", prefix }} />
+        <Nav logoUrl={logoUrl} brand={brand} homeHref={prefix || "/"} copy={{ links: [{ label: "Real jobs, real prices", href: "/work" }, { label: "How it works", href: "/#how" }, { label: "Reviews", href: "/#reviews" }], otherLabel: painthome ? "" : audience === "home" ? "For business →" : "For homes →", otherHref: otherAudienceHref(audience), cta: "See my price", prefix }} />
         <main data-audience={audience}>
           <ProjectPage job={job} related={related} />
         </main>
-        <Footer brand={brand} prefix={prefix} />
-        <CallBar />
+        <Footer brand={brand} prefix={prefix} homeHref={prefix || "/"} />
+        <CallBar homeHref={prefix || "/"} />
       </div>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(crumbsLd) }} />

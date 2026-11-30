@@ -16,10 +16,14 @@ import { BRAND_DEFAULTS, type Brand } from "@/lib/marketing/brand";
  * home page's address box; ⚑ P11: the wizard hands a big job on itself). No Paint Group column, no
  * "For business", no link to paintgroup.com.au.
  */
-export default function Footer({ brand = BRAND_DEFAULTS.paintgroup, prefix = "" }: { brand?: Brand; prefix?: string }) {
+export default function Footer({ brand = BRAND_DEFAULTS.paintgroup, prefix = "", homeHref = "" }: {
+  brand?: Brand; prefix?: string;
+  /** Tom, 30 Nov 2026: "" on the home page (section links are plain anchors); the home page's path on every other page, where a bare #reviews / #faq / #top did nothing. */
+  homeHref?: string;
+}) {
   if (brand.key === "painthome") {
     /** The home page's address box (the hero is `#top`), from any Paint Home page. */
-    const startHref = `${prefix}/#top`;
+    const startHref = `${homeHref}#top`;
     return (
       <footer data-testid="footer-painthome">
         <div>
@@ -43,8 +47,8 @@ export default function Footer({ brand = BRAND_DEFAULTS.paintgroup, prefix = "" 
         <div>
           <b>Company</b>
           <Link href={`${prefix}/work`}>Real jobs, real prices</Link>
-          <a href="#reviews">Reviews</a>
-          <a href="#faq">Questions</a>
+          <a href={`${homeHref}#reviews`}>Reviews</a>
+          <a href={`${homeHref}#faq`}>Questions</a>
           <a href={`mailto:${brand.email}`} data-testid="footer-contact">Contact</a>
         </div>
         <div>
@@ -76,8 +80,8 @@ export default function Footer({ brand = BRAND_DEFAULTS.paintgroup, prefix = "" 
       <div>
         <b>COMPANY</b>
         <Link href={`${prefix}/work`}>Real jobs, real prices</Link>
-        <a href="#reviews">Reviews</a>
-        <a href="#trade">For business</a>
+        <a href={`${homeHref}#reviews`}>Reviews</a>
+        <a href={`${homeHref}#trade`}>For business</a>
         <a href="#" data-todo="9.8">Contact</a>
       </div>
       <div>

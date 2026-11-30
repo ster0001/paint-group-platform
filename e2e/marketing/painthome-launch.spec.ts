@@ -68,7 +68,17 @@ test.describe("Paint Home — launch plumbing (session 6)", () => {
         expect(await page.locator("a[href*='/estimate'], a[href*='/wizard']").count(), `links into the estimator on ${path}`).toBe(0);
         const services = page.getByTestId("footer-painthome").locator("div").filter({ has: page.locator("b", { hasText: "Services" }) }).locator("a");
         await expect(services).toHaveCount(4);
-        for (const href of await services.evaluateAll((as) => as.map((a) => a.getAttribute("href")))) expect(href).toBe("/#top");
+        // On the home page a section link is a plain anchor; on every other page it names the home page too.
+        const home = path === "/" ? "" : "/";
+        for (const href of await services.evaluateAll((as) => as.map((a) => a.getAttribute("href")))) expect(href).toBe(`${home}#top`);
+        // Tom, 30 Nov 2026 ("yes fix please"): See my price (nav and the phone's call bar) and the footer's Reviews
+        // and Questions were bare #top / #reviews / #faq on every page, so off the home page they did nothing.
+        await expect(page.locator("nav[aria-label='Main'] a[data-ev='nav_cta']")).toHaveAttribute("href", `${home}#top`);
+        await expect(page.locator(".callbar a[data-ev='nav_cta']")).toHaveAttribute("href", `${home}#top`);
+        await expect(page.getByTestId("footer-painthome").getByRole("link", { name: "Reviews" })).toHaveAttribute("href", `${home}#reviews`);
+        await expect(page.getByTestId("footer-painthome").getByRole("link", { name: "Questions" })).toHaveAttribute("href", `${home}#faq`);
+        // Off the home page nothing is left as a bare section link (Cookie settings opens a sheet; it is not a section).
+        if (path !== "/") expect(await page.locator("a[href^='#']:not([href='#cookies'])").count(), `bare section links on ${path}`).toBe(0);
       }
       // From another page, a Services link lands on the home page with the address box in view.
       await page.goto(`${phRoot}/work`);
@@ -77,6 +87,16 @@ test.describe("Paint Home — launch plumbing (session 6)", () => {
       await page.getByTestId("footer-painthome").getByRole("link", { name: "Interiors" }).click();
       await page.waitForURL((u) => u.pathname === "/" && u.hash === "#top");
       await expect(page.getByTestId("fieldwrap-hero").getByLabel("Address")).toBeInViewport();
+      // See my price from the jobs page: the nav button on a laptop, the call bar on a phone.
+      await page.goto(`${phRoot}/work`);
+      await page.locator(size.width < 960 ? ".callbar a[data-ev='nav_cta']" : "nav[aria-label='Main'] a[data-ev='nav_cta']").click();
+      await page.waitForURL((u) => u.pathname === "/" && u.hash === "#top");
+      await expect(page.getByTestId("fieldwrap-hero").getByLabel("Address")).toBeInViewport();
+      // Questions from a legal page: the FAQ on the home page.
+      await page.goto(`${phRoot}/privacy`);
+      await page.getByTestId("footer-painthome").getByRole("link", { name: "Questions" }).click();
+      await page.waitForURL((u) => u.pathname === "/" && u.hash === "#faq");
+      await expect(page.locator("#faq")).toBeInViewport();
       await ctx.close();
     });
   }
