@@ -35,6 +35,28 @@ async function customer(browser: Browser, tag: string, suburb: string, postcode:
   }
   return c;
 }
+/**
+ * An estimate that ALREADY exists at an out-of-area address (an older one, or one the office built). Since
+ * 29 Nov 2026 the wizard stops such an address at its first screen, so no customer can be driven there: the
+ * estimate is made in area and its stored address moved, wherever the visit code reads it from.
+ */
+async function moveAddress(estimateId: string, suburb: string, postcode: string) {
+  const est = await db!.from("estimates").select("property_id, builder_state").eq("id", estimateId).single();
+  if (est.error) throw new Error(est.error.message);
+  const propertyId = (est.data as { property_id: string | null }).property_id;
+  if (propertyId) {
+    const { error } = await db!.from("properties").update({ suburb, postcode }).eq("id", propertyId);
+    if (error) throw new Error(error.message);
+  }
+  const bs = ((est.data as { builder_state: Record<string, unknown> | null }).builder_state ?? {}) as Record<string, unknown>;
+  const job = bs.jobAddress as Record<string, unknown> | null | undefined;
+  if (job) {
+    const { error } = await db!.from("estimates").update({ builder_state: { ...bs, jobAddress: { ...job, city: suburb, postal: postcode } } }).eq("id", estimateId);
+    if (error) throw new Error(error.message);
+  }
+  const { error } = await db!.from("wizard_drafts").update({ suburb, postcode }).eq("estimate_id", estimateId);
+  if (error) throw new Error(error.message);
+}
 const availability = async (c: Customer): Promise<Days> => (await (await c.page.request.get(`/api/visits/availability?estimateId=${c.estimateId}`)).json()).days;
 const hold = (c: Customer, startsAt: string) => c.page.request.post("/api/visits/hold", { data: { estimateId: c.estimateId, startsAt } });
 const confirm = (c: Customer, holdId: string, code: string) => c.page.request.post("/api/visits/confirm", { data: { estimateId: c.estimateId, holdId, code } });
@@ -190,7 +212,8 @@ test.describe("Section 8 — tests that try to break it (API)", () => {
     const r7 = await hold(pre, nextAt(1, 480, 2));
     expect(r7.status()).toBe(409);
     expect((await r7.json()).code).toBe("not_bookable");
-    const out = await customer(browser, "t8", "Werribee", "3030"); customers.push(out);
+    const out = await customer(browser, "t8", "Glen Waverley", "3150"); customers.push(out);
+    await moveAddress(out.estimateId, "Werribee", "3030");
     const av8 = await (await out.page.request.get(`/api/visits/availability?estimateId=${out.estimateId}`)).json();
     expect(av8.zone).toBe("out_of_area");
     const r8 = await hold(out, nextAt(1, 480, 2));
@@ -200,7 +223,9 @@ test.describe("Section 8 — tests that try to break it (API)", () => {
     await pre.page.goto(`/estimate/visit?id=${pre.estimateId}`);
     await expect(pre.page.getByRole("heading", { name: "We visit Sorrento by arrangement" })).toBeVisible();
     await out.page.goto(`/estimate/visit?id=${out.estimateId}`);
-    await expect(out.page.getByRole("heading", { name: "We don’t currently visit Werribee" })).toBeVisible();
+    // Tom, 1 Dec 2026: out of area has no visit screen — the page with the map, the same stop as the wizard's.
+    await out.page.waitForURL((u) => u.pathname === "/estimate/not-in-your-area");
+    await expect(out.page.getByRole("heading", { name: /We aren.t in your area yet/ })).toBeVisible();
   });
 
   test("9 · an estimate that is not this customer's — or does not exist — cannot book; no details, no hold", async ({ browser }) => {

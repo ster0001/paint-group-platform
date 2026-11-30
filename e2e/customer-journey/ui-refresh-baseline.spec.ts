@@ -361,7 +361,7 @@ test.describe("ui refresh baseline screenshots", () => {
         await driveNoPlanWizard(page, { stopAtReveal: true, suburb: "Glen Waverley", postcode: "3150" });
         await page.getByTestId("door-book").or(page.getByTestId("gate-visit")).or(bookDoor(page)).first().click(); // the phone gate's "Or book a time"
         await page.waitForURL(/\/estimate\/(visit|book)/, { timeout: 30_000 });
-        await expect(page.getByTestId("visit-details").or(page.getByTestId("visit-calendar")).or(page.getByTestId("visit-request")).or(page.getByTestId("visit-out")).or(page.getByTestId("book-page"))).toBeVisible({ timeout: 30_000 });
+        await expect(page.getByTestId("visit-details").or(page.getByTestId("visit-calendar")).or(page.getByTestId("visit-request")).or(page.getByTestId("book-page"))).toBeVisible({ timeout: 30_000 });
         await shot(page, width, "70-visit");
         await page.context().close();
       });

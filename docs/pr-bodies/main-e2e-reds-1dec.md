@@ -1,4 +1,4 @@
-# Main's e2e reds, 1 Dec: one app fault, nine stale specs, one test parked
+# Main's e2e reds, 1 Dec: one app fault, nine stale specs, the out-of-area visit screen retired
 
 Main's e2e job has been red on every run since 29 Nov (runs 46253861210, 46392711526, 46403020041: 10 to 13 failures). This reads each failure, fixes it, and parks the one that needs a ruling.
 
@@ -14,8 +14,8 @@ Main's e2e job has been red on every run since 29 Nov (runs 46253861210, 4639271
 - `site-chat-lead` test 2: waited for a reply that a handed-off chat does not send.
 - `visit-requests` last test: took its estimate from the parked Werribee customer; now from another of the run's own.
 
-## Parked: Tom to rule
-`visit-requests` "Werribee: out of area, a message into the estimate chat" is `test.fixme`. Since the out-of-area stop (29 Nov) a customer never reaches the "We don't currently visit Werribee" screen or its message step. Either that screen is retired with the test, or the map page gets a way to send a message.
+## Retired (Tom, 1 Dec: "No, retire it")
+The "We don't currently visit Werribee" screen and its message step are gone, with their test. Since the out-of-area stop (29 Nov) a customer could not reach them through the wizard. `/estimate/visit` now sends an out-of-area estimate to the page with the map; `e2e/visit-booking-api.spec.ts` test 8 proves it. Help updated (`visit-zones/staff`, `visit-booking/staff`). An older or staff-built estimate at an out-of-area address gets the map page too when its customer asks for a visit.
 
 ## Not fixed
 `reach-and-chat` "the footer strip's visit door": first attempt fails with "That code has expired", passes on CI's retry (listed flaky). Cause not found.
