@@ -32,6 +32,7 @@ test.describe("After the job R1 + R3", () => {
   let saved: Record<string, unknown> | null = null;
   let touched = false;
   const jobs: { fx: LoopFixture; phone: string }[] = [];
+  const accounts: string[] = [];
 
   test.afterAll(async () => {
     if (!db) return;
@@ -48,6 +49,12 @@ test.describe("After the job R1 + R3", () => {
       await db.from("messages").delete().eq("to_address", e164(j.phone));
       await db.from("messages").delete().eq("estimate_id", j.fx.estimateId);
       await destroyLoopFixture(db, j.fx);
+    }
+    if (accounts.length) {
+      await db.from("automation_claims").delete().in("entity_id", accounts);
+      await db.from("messages").delete().in("account_id", accounts);
+      await db.from("crm_events").delete().in("account_id", accounts);
+      await db.from("accounts").delete().in("id", accounts);
     }
   });
 
@@ -70,7 +77,13 @@ test.describe("After the job R1 + R3", () => {
       const fx = await createLoopFixture(db!, contractorId, [{ heading: "Lounge", labels: ["Walls"] }]);
       const phone = freshMobile();
       jobs.push({ fx, phone });
+      // A finished job has an account. Since 26 Nov 2026 a marketing email with no account for its unsubscribe
+      // link is not sent, and the chat row follows the email: without an account the year-on message wrote nothing.
+      const acc = await db!.from("accounts").insert({ email: `after${tag}.${run}@aftercare.invalid`, name: `After${tag} Tester` }).select("id").single();
+      if (acc.error) throw new Error(acc.error.message);
+      accounts.push(acc.data.id as string);
       const e = await db!.from("estimates").update({
+        account_id: acc.data.id as string,
         title: `${tag} After Street`, share_token: `after${tag}${run}${randomBytes(12).toString("hex")}`,
         builder_state: { blocks: [], modSel: {}, materials: {}, contact: { name: `After${tag} Tester`, email: `after${tag}.${run}@aftercare.invalid`, phone } },
         sent_snapshot: { contactName: `After${tag} Tester`, jobAddress: `${tag} After Street, Fairfield VIC 3078` },

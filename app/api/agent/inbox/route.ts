@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { agentActor, agentDb, displayText } from "@/lib/agent/session";
 import { SupabaseAgentStore } from "@/lib/agent/store-supabase";
+import { lastForInbox } from "@/lib/agent/handoff";
 import { reportError } from "@/lib/monitoring/report";
 
 /**
@@ -42,11 +43,13 @@ export async function GET() {
   const { data: recent } = await db.from("agent_messages").select("id, conversation_id, role, content, created_at")
     .in("conversation_id", ids).neq("role", "system").order("created_at", { ascending: false }).limit(400);
   type M = { id: string; conversation_id: string; role: string; content: string; created_at: string };
-  const lastOf = new Map<string, M>(), lastCustomerOf = new Map<string, M>();
+  const lastOf = new Map<string, M>(), lastCustomerOf = new Map<string, M>(), linesOf = new Map<string, M[]>();
   for (const m of (recent ?? []) as M[]) {
-    if (!lastOf.has(m.conversation_id)) lastOf.set(m.conversation_id, m);
+    linesOf.set(m.conversation_id, [...(linesOf.get(m.conversation_id) ?? []), m]);
     if (m.role === "user" && !lastCustomerOf.has(m.conversation_id)) lastCustomerOf.set(m.conversation_id, m);
   }
+  // The chat's own contact ask and thank-you are not "the last word": the customer's line is (lastForInbox).
+  for (const [id, lines] of linesOf) { const last = lastForInbox(lines); if (last) lastOf.set(id, last); }
   const { data: convs } = await db.from("agent_conversations").select("id, account_id, estimate_id, status, accounts(name, phone, email)").in("id", ids);
   type Conv = { id: string; account_id: string | null; estimate_id: string | null; status: string; accounts?: { name: string | null; phone: string | null; email: string | null } | null };
   const byConv = new Map(((convs ?? []) as unknown as Conv[]).map((c) => [c.id, c]));

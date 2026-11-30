@@ -22,6 +22,7 @@ test.describe("Estimate sequence E2–E7", () => {
   let saved: Record<string, unknown> | null = null;
   let touched = false;
   const ests: string[] = [];
+  const accounts: string[] = [];
 
   test.afterAll(async () => {
     if (!db) return;
@@ -36,6 +37,12 @@ test.describe("Estimate sequence E2–E7", () => {
       await db.from("messages").delete().in("estimate_id", ests);
       await db.from("crm_events").delete().in("estimate_id", ests);
       await db.from("estimates").delete().in("id", ests);
+    }
+    if (accounts.length) {
+      await db.from("automation_claims").delete().in("entity_id", accounts);
+      await db.from("messages").delete().in("account_id", accounts);
+      await db.from("crm_events").delete().in("account_id", accounts);
+      await db.from("accounts").delete().in("id", accounts);
     }
   });
 
@@ -55,7 +62,13 @@ test.describe("Estimate sequence E2–E7", () => {
     const seed = async (tag: string, sentDaysAgo: number) => {
       const token = `eseq${tag}${run}${randomBytes(12).toString("hex")}`;
       const phone = freshMobile();
+      // A sent quote has an account. Since 26 Nov 2026 a marketing email with no account for its unsubscribe
+      // link is not sent, and the chat row follows the email: without an account the chat steps wrote nothing.
+      const acc = await db!.from("accounts").insert({ email: `quote${tag}.${run}@estimate-sequence.invalid`, name: `Quote${tag} Tester` }).select("id").single();
+      if (acc.error) throw new Error(acc.error.message);
+      accounts.push(acc.data.id as string);
       const r = await db!.from("estimates").insert({
+        account_id: acc.data.id as string,
         title: `${tag} Quote Street`, status: "sent", source: "manual", level_of_finish: 3, share_token: token,
         sent_at: days(sentDaysAgo), total_cents: 640_000, valid_until: new Date(Date.now() + 20 * 86_400_000).toISOString().slice(0, 10),
         builder_state: { blocks: [], modSel: {}, materials: {}, contact: { name: `Quote${tag} Tester`, email: `quote${tag}.${run}@estimate-sequence.invalid`, phone } },

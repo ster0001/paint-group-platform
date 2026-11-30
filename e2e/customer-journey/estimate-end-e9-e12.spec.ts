@@ -28,6 +28,7 @@ test.describe("Estimate end E9–E12", () => {
   let saved: Record<string, unknown> | null = null;
   let touched = false;
   const ests: string[] = [];
+  const accounts: string[] = [];
 
   test.beforeAll(async () => {
     const { data, error } = await db!.from("settings").select("value").eq("key", "messaging").maybeSingle();
@@ -55,11 +56,23 @@ test.describe("Estimate end E9–E12", () => {
       await db.from("crm_events").delete().in("estimate_id", ests);
       await db.from("estimates").delete().in("id", ests);
     }
+    if (accounts.length) {
+      await db.from("automation_claims").delete().in("entity_id", accounts);
+      await db.from("messages").delete().in("account_id", accounts);
+      await db.from("crm_events").delete().in("account_id", accounts);
+      await db.from("accounts").delete().in("id", accounts);
+    }
   });
 
   const seed = async (tag: string, over: Record<string, unknown>) => {
     const token = `eend${tag}${run}${randomBytes(12).toString("hex")}`;
+    // A sent quote has an account. Since 26 Nov 2026 a marketing email with no account for its unsubscribe
+    // link is not sent, and the chat row follows the email: without an account these steps wrote nothing.
+    const acc = await db!.from("accounts").insert({ email: `end${tag}.${run}@estimate-end.invalid`, name: `End${tag} Tester` }).select("id").single();
+    if (acc.error) throw new Error(acc.error.message);
+    accounts.push(acc.data.id as string);
     const r = await db!.from("estimates").insert({
+      account_id: acc.data.id as string,
       title: `${tag} End Street`, source: "manual", level_of_finish: 3, share_token: token, total_cents: 640_000,
       builder_state: { blocks: [], modSel: {}, materials: {}, contact: { name: `End${tag} Tester`, email: `end${tag}.${run}@estimate-end.invalid` } },
       sent_snapshot: { version: 1, contactName: `End${tag} Tester`, jobAddress: `${tag} End Street, Fairfield VIC 3078`, company: { name: "Paint Group" } },

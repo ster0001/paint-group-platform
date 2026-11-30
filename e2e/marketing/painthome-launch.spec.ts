@@ -86,12 +86,12 @@ test.describe("Paint Home — launch plumbing (session 6)", () => {
       if (await consent.count()) await consent.click();
       await page.getByTestId("footer-painthome").getByRole("link", { name: "Interiors" }).click();
       await page.waitForURL((u) => u.pathname === "/" && u.hash === "#top");
-      await expect(page.getByTestId("fieldwrap-hero").getByLabel("Address")).toBeInViewport();
+      await expect(page.getByTestId("fieldwrap-hero").getByLabel("Address", { exact: true })).toBeInViewport();
       // See my price from the jobs page: the nav button on a laptop, the call bar on a phone.
       await page.goto(`${phRoot}/work`);
       await page.locator(size.width < 960 ? ".callbar a[data-ev='nav_cta']" : "nav[aria-label='Main'] a[data-ev='nav_cta']").click();
       await page.waitForURL((u) => u.pathname === "/" && u.hash === "#top");
-      await expect(page.getByTestId("fieldwrap-hero").getByLabel("Address")).toBeInViewport();
+      await expect(page.getByTestId("fieldwrap-hero").getByLabel("Address", { exact: true })).toBeInViewport();
       // Questions from a legal page: the FAQ on the home page.
       await page.goto(`${phRoot}/privacy`);
       await page.getByTestId("footer-painthome").getByRole("link", { name: "Questions" }).click();

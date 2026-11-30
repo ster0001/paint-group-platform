@@ -194,7 +194,7 @@ test.describe("quote stage v10 — session 6: the desktop format and the keyboar
   const suburb = `E2E Q10D ${run}`;
   test.afterAll(cleanup(suburb));
 
-  test("three columns at 1280: drawing left, the card centre, price + collapsed quote right; 1–4, Enter and ← drive it", async ({ page }) => {
+  test("two columns at 1280: the card left, the drawing over the price + collapsed quote right; 1–4, Enter and ← drive it", async ({ page }) => {
     test.setTimeout(300_000);
     // the desktop quick look to its range (the shared drive fills the gate's details on the way), then the desktop door (the stage since 18 Nov 2026)
     await driveNoPlanWizard(page, { suburb, stopAtReveal: true, contactName: "Desk Tester", email: `q10d.${run}@example.com` });
@@ -217,10 +217,12 @@ test.describe("quote stage v10 — session 6: the desktop format and the keyboar
     await expect(page.getByTestId("q-rail-quote").getByTestId("q-doc")).toBeVisible();
     await shot(page, "desktop-01-three-columns");
     const columns = await stage.evaluate((el) => getComputedStyle(el).gridTemplateColumns);
-    expect(columns.split(" ").length, `three columns: ${columns}`).toBe(3);
+    // Tom, 26 Nov 2026: two columns on a laptop — the card, then one rail with the drawing over the list and the price.
+    expect(columns.split(" ").length, `two columns: ${columns}`).toBe(2);
     const left = (await page.getByTestId("q-rail-left").boundingBox())!, main = (await stage.locator("main").boundingBox())!, right = (await page.getByTestId("q-rail-right").boundingBox())!;
-    expect(left.x).toBeLessThan(main.x);
     expect(main.x + main.width).toBeLessThanOrEqual(right.x + 1);
+    expect(main.x + main.width).toBeLessThanOrEqual(left.x + 1);
+    expect(left.y).toBeLessThan(right.y);
     // the keyboard: 2 picks the second option; ← goes back with it kept; Enter on the size card is "That's the size"
     await expect(stage).toHaveAttribute("data-quote-card", "g:cornices");
     await page.keyboard.press("2");

@@ -82,8 +82,12 @@ test.describe("Website chat — contact details are a lead", () => {
     await expect(leads).toHaveCount(1);
     await expect(leads).toHaveAttribute("src", "/thanks/lead?bg=1");
 
-    await say(page, `Also my number again is ${phones[0]}`);
-    await page.waitForTimeout(500);
+    // Once a person has the conversation (in hours) the assistant does not answer the next line, so this
+    // waits for the line itself to be in the log, not for a reply to it.
+    await page.getByTestId("wz-chat-text").fill(`Also my number again is ${phones[0]}`);
+    await page.getByTestId("wz-chat-send").click();
+    await expect(page.getByTestId("wz-chat-log")).toContainText(`Also my number again is ${phones[0]}`, { timeout: 20_000 });
+    await page.waitForTimeout(1_500);
     await expect(page.locator('iframe[data-testid^="thanks-bg-"]')).toHaveCount(1);
     await expect(page.getByTestId("wz-chat-contact")).toHaveCount(0);
   });

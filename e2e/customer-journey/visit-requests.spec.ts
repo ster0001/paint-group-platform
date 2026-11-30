@@ -87,7 +87,12 @@ test.describe("S4 — requests, pre-arranged, out of area, Speak with us, messag
     await expect(card).toBeVisible();
   });
 
-  test("Werribee: out of area, a message into the estimate chat once, emailed, the lead saved", async ({ browser }) => {
+  // PARKED 1 Dec 2026, Tom to rule. Since 29 Nov 2026 an out-of-area address stops on the wizard's first screen
+  // (the page with the map, e2e/customer-journey/out-of-area.spec.ts), so a customer never reaches a range, the
+  // "We don't currently visit Werribee" screen or its message step. Red on main since #513, and in this serial
+  // file it also stopped the three tests after it from running. Either the screen is retired with this test, or
+  // the map page gets a way to send a message and this test moves there.
+  test.fixme("Werribee: out of area, a message into the estimate chat once, emailed, the lead saved", async ({ browser }) => {
     const c = await startCustomer(browser, "werribee", "Werribee", "3030");
     customers.push(c);
     await c.page.getByTestId("door-book").click();
@@ -264,7 +269,9 @@ test.describe("S4 — requests, pre-arranged, out of area, Speak with us, messag
     await expect(page.locator(`a[href="/crm/visit-requests/${sorrentoRequestId}"]`)).toHaveCount(0);
 
     // Overdue: a request whose due time has passed reads as overdue.
-    const werribee = customers.find((c) => c.email.startsWith("visit.werribee."))!;
+    // On another of this run's estimates: the Werribee customer is parked above (the out-of-area stop).
+    const werribee = customers.find((c) => c.email.startsWith("visit.speak-out."))!;
+    expect(werribee?.estimateId, "the late request needs one of this run's estimates").toBeTruthy();
     const { data: late } = await db!.from("visit_requests").insert({ kind: "time", estimate_id: werribee.estimateId, zone: "out_of_area", suburb: "Werribee", postcode: "3030", name: "Late Lane", email: werribee.email, mobile: `+61${werribee.mobile.slice(1)}`, due_at: new Date(Date.now() - 2 * 86_400_000).toISOString() }).select("id").single();
     await page.goto(`/crm/visit-requests/${late!.id}`);
     await expect(page.getByTestId("request-due")).toContainText("overdue");
