@@ -4,7 +4,7 @@
  */
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { escalationsDue, handoffSummary, nextWorkingDate, onDutyNumbers, type HandoffRow } from "./handoff";
+import { CLOSED_CONTACT_TEXT, CONTACT_ASK_TEXT, CONTACT_THANKS_TEXT, escalationsDue, handoffSummary, lastForInbox, nextWorkingDate, onDutyNumbers, type HandoffRow } from "./handoff";
 import { buildHandoffItems } from "@/lib/crm/work-queue";
 import { ScopeTools } from "./scope-tools";
 import { MemoryScopeStore, emptyDoc } from "./scope-store";
@@ -122,5 +122,25 @@ describe("the website chat's first message (go-live finish brief, Part B)", () =
     expect(websiteGreeting("Paint Home")).toContain("you're talking to Paint Home.");
     expect(websiteGreeting("Paint Home")).not.toContain("Paint Group");
     expect(websiteGreeting("Paint Group")).toContain("you're talking to Paint Group.");
+  });
+});
+
+describe("the line a waiting chat shows the office (1 Dec 2026)", () => {
+  const m = (role: string, content: string) => ({ role, content });
+  it("is the customer's line, not the chat's own contact ask after it", () => {
+    const lines = [m("assistant", CONTACT_ASK_TEXT), m("user", "Is a Saturday possible?"), m("assistant", "Hi — you're talking to Paint Group.")];
+    expect(lastForInbox(lines)).toEqual(m("user", "Is a Saturday possible?"));
+  });
+  it("skips the thank-you for the details too, and the closed-hours ask", () => {
+    expect(lastForInbox([m("assistant", CONTACT_THANKS_TEXT("Robin")), m("user", "Robin, 0400 000 000")])?.role).toBe("user");
+    expect(lastForInbox([m("assistant", CLOSED_CONTACT_TEXT(null)), m("user", "Hello?")])?.content).toBe("Hello?");
+  });
+  it("a staff reply is the last word; so is an assistant answer that is not the ask", () => {
+    expect(lastForInbox([m("staff", "Yes, Saturdays are fine."), m("assistant", CONTACT_ASK_TEXT), m("user", "Saturday?")])?.role).toBe("staff");
+    expect(lastForInbox([m("assistant", "A three bedroom house takes about four days."), m("user", "How long?")])?.role).toBe("assistant");
+  });
+  it("nothing but the ask is still a line, and no lines is nothing", () => {
+    expect(lastForInbox([m("assistant", CONTACT_ASK_TEXT)])?.content).toBe(CONTACT_ASK_TEXT);
+    expect(lastForInbox([])).toBeUndefined();
   });
 });

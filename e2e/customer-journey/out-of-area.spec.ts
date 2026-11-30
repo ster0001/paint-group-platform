@@ -55,9 +55,15 @@ test("typed by hand: an out-of-area suburb goes to the page with the map; an in-
   test.setTimeout(120_000);
   await openQuickLook(page);
   await fillQuickAddress(page, { suburb: "Geelong", postcode: "3220" });
+  // The one-press screens (a phone, and a laptop since 26 Nov 2026) have no Continue on the first screen:
+  // the answer itself moves on. The grouped laptop screens keep the button.
   const next = page.getByTestId("ql-next");
-  await expect(next).toBeEnabled({ timeout: 30_000 });
-  await next.click();
+  if (await next.count()) {
+    await expect(next).toBeEnabled({ timeout: 30_000 });
+    await next.click();
+  } else {
+    await page.locator("[data-mobile-screen] .wzm-screen [aria-pressed='true']").first().click();
+  }
   await expectOutOfAreaPage(page);
 
   // Back does not return to a form that would only send them here again.
@@ -83,7 +89,7 @@ test.describe("the homepage field", () => {
     await page.goto("/");
     await page.getByTestId("consent-decline").click();
     const field = page.getByTestId("fieldwrap-hero");
-    await field.getByLabel("Address").fill("10 Moorabool");
+    await field.getByLabel("Address", { exact: true }).fill("10 Moorabool");
     await page.getByRole("option", { name: /10 Moorabool Street/ }).first().click();
     await expectOutOfAreaPage(page);
   });

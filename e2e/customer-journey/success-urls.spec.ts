@@ -133,7 +133,8 @@ test.describe("Success URLs", () => {
       }).toPass({ timeout: 40_000 });
 
       await fill("0412 345 678");
-      await expect(page.getByRole("alert")).toBeVisible();
+      // The form's own line. Next's route announcer is a second, empty role=alert on the page.
+      await expect(page.getByRole("alert").filter({ hasText: "That didn't go through" })).toBeVisible();
       await expect(page.getByTestId("holding-sent")).toHaveCount(0);
       await page.waitForTimeout(500);
       await expect(leads).toHaveCount(0);

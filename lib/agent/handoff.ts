@@ -99,4 +99,13 @@ export const CONTACT_ASK_LEADS = ["While someone picks this up — what's your n
 export const isContactAsk = (text: string) => CONTACT_ASK_LEADS.some((l) => text.includes(l));
 /** The thank-you is the conversation's own record that it captured details: never ask again, never count again. */
 export const isContactThanks = (text: string) => text.includes("we've got your details and the team will come back to you");
+/**
+ * The line a waiting chat shows the office (1 Dec 2026). The contact ask and its thank-you are written by the
+ * chat itself straight after the customer's line; read as "the last message" they made every handed-off website
+ * chat look answered, so the staff dock neither opened nor chimed and its row showed our own question instead of
+ * the customer's. Newest first in, the newest line a person wrote out. Pure.
+ */
+export function lastForInbox<M extends { role: string; content: string }>(newestFirst: M[]): M | undefined {
+  return newestFirst.find((m) => !(m.role === "assistant" && (isContactAsk(m.content) || isContactThanks(m.content)))) ?? newestFirst[0];
+}
 export const ESCALATED_TEXT = "Sorry — no one has been able to pick this up yet. I can arrange a callback instead (morning, afternoon, or any time), or keep going with you here.";
