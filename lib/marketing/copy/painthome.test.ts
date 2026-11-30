@@ -61,4 +61,10 @@ describe("Paint Home copy (brief §1a, §4)", () => {
       expect(top).toBeLessThanOrEqual(12_000);
     }
   });
+
+  it("the home page title leads with the search phrase and never says exact (Tom, 1 Dec 2026)", () => {
+    expect(PAINTHOME_COPY.meta.title_tag).toBe("How Much Does It Cost to Paint My House? See Your Price Online | Paint Home");
+    expect(PAINTHOME_COPY.meta.meta_description).toMatch(/^How much does it cost to paint a house in Melbourne\?/);
+    expect(`${PAINTHOME_COPY.meta.title_tag} ${PAINTHOME_COPY.meta.meta_description}`).not.toMatch(/exact|\$\d/i);
+  });
 });
