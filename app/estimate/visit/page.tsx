@@ -1,4 +1,6 @@
+import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { OUT_OF_AREA_PATH } from "@/lib/visits/operatingArea";
 import { wizardTitle } from "@/lib/wizard/brandServer";
 import { createServiceClient } from "@/lib/supabase/service";
 import { customerOwnsDraft, getWizardActor } from "@/lib/supabase/guards";
@@ -46,6 +48,10 @@ export default async function VisitPage({ searchParams }: { searchParams: Promis
   if (!est || !own) return <Holding line="We couldn't find that estimate." />;
 
   const [ctx, { company }] = await Promise.all([loadVisitContext(svc, est), loadMessaging(svc)]);
+  // Tom, 1 Dec 2026: out of the operating area there is no visit to book and no message step. The wizard has
+  // stopped such an address at its first screen since 29 Nov; an older estimate that still gets here goes to
+  // the same page with the map. (The "We don't currently visit …" screen is retired.)
+  if (ctx.zone.outcome === "out_of_area") redirect(OUT_OF_AREA_PATH);
   return (
     <div className="wz wz-vpage">
       <header className="wz-top"><Wordmark logoUrl={company.logoUrl || null} /></header>

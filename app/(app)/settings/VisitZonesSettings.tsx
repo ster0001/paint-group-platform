@@ -31,7 +31,7 @@ const chip: Record<ZoneStatus, string> = {
 function outcomeWords(r: Resolution): string {
   const where = r.row ? ` (${r.row.suburb} ${r.row.postcode})` : "";
   if (r.outcome === "unmapped") return "Unmapped — this suburb is not in the list. A customer here would be sent to request a time and the suburb raised on Today.";
-  if (r.outcome === "out_of_area") return r.basis === "not_victoria" ? "Out of area — not a Victorian address." : `Out of area${where}: no calendar, a message only.`;
+  if (r.outcome === "out_of_area") return r.basis === "not_victoria" ? "Out of area — not a Victorian address." : `Out of area${where}: no online quote and no visit: the page with the map.`;
   if (r.outcome === "pre_arranged") return `Pre-arranged${where}: the customer requests a time and staff confirm it.`;
   return `${ZONE_STATUS_LABEL[r.outcome]}${r.farEdge ? ", far edge" : ""}${where}: books into that zone's slots.${r.basis === "suburb_only_unique" ? " Matched by suburb name — the postcode given did not match." : ""}`;
 }

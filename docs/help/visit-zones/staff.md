@@ -7,7 +7,7 @@ verified_at_commit: 857c0e4f15b5a63358f101dc7440da29a82fa976
 ---
 
 ## What this is for
-When a customer asks for a site visit, their property address decides what they see: the free times in one of the five zones, a request-a-time form (pre-arranged areas), or a polite "we don't visit here" with a message box (out of area). This screen is where that decision lives. Change a suburb here and the next customer gets the new answer straight away.
+When a customer asks for a site visit, their property address decides what they see: the free times in one of the five zones, a request-a-time form (pre-arranged areas), or the page that says we are not in their area yet, with the map (out of area). This screen is where that decision lives. Change a suburb here and the next customer gets the new answer straight away.
 
 ## Before you start
 - You are signed in as office staff. Open **Settings → Company → Visit zones**.
@@ -27,7 +27,7 @@ When a customer asks for a site visit, their property address decides what they 
 ## What the colours and labels mean
 - **Zone 1 to Zone 5** — the customer books one of that zone's slots.
 - **Pre-arranged** — no calendar; the customer asks for days that suit and you confirm a time.
-- **Out of area** — no online quote at all (since 29 Nov 2026). As soon as a customer enters an address in an out-of-area suburb, or anywhere outside Victoria, on the homepage or in the estimator, they are taken to a page that says **We aren't in your area yet** with a map of where we work. An older estimate that already exists for an out-of-area address still gets no calendar and no time request; that customer can send a message.
+- **Out of area** — no online quote at all (since 29 Nov 2026). As soon as a customer enters an address in an out-of-area suburb, or anywhere outside Victoria, on the homepage or in the estimator, they are taken to a page that says **We aren't in your area yet** with a map of where we work. An older estimate that already exists for an out-of-area address goes to the same page when its customer asks for a site visit (since 1 Dec 2026): no calendar, no time request and no message box.
 - **The customer's map** is drawn from this list: every suburb that is a zone or pre-arranged is shaded. Move a suburb in or out of **Out of area** and the map and the stop both change for the next customer.
 - **Far edge** — the outer-edge suburbs of Zone 3 and Zone 4 that are kept apart in the day.
 - **Reviewed: Not yet** (amber) — placed by the map outline, not yet looked at by you.

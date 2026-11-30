@@ -31,7 +31,7 @@ export async function startCustomer(browser: Browser, tag: string, suburb = "Gle
 /** The visit page's "A few details first" — shown only when the session holds no contact (range first). */
 export async function fillDetailsIfAsked(c: Customer, name: string): Promise<void> {
   const details = c.page.getByTestId("visit-details");
-  const other = c.page.locator("[data-testid='visit-calendar'], [data-testid='visit-request'], [data-testid='visit-out'], [data-testid='visit-code']");
+  const other = c.page.locator("[data-testid='visit-calendar'], [data-testid='visit-request'], [data-testid='visit-code']");
   await expect(details.or(other.first())).toBeVisible({ timeout: 30_000 });
   if (await details.count()) {
     await c.page.getByTestId("visit-name").fill(name);

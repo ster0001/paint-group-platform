@@ -12,9 +12,7 @@ import { melbourneParts } from "../../lib/time/businessHours";
  *
  *   · Sorrento never sees the calendar: the request-a-time screen, chips,
  *     "Thank you, we have your request"; the row, its due time, the Today card
- *   · Werribee: the out-of-area screen, the message step; the message is in the
- *     estimate chat ONCE (a retry with the same client id is not a second one),
- *     emailed, and the customer is saved as a lead
+ *   · (out of area has no screen here since 1 Dec 2026: it stops at the map page)
  *   · a visit requested at step 2 of the wizard: all four contact fields on
  *     the row, nothing booked; a message before the range asks for details
  *     first and lands in the website chat with a handoff
@@ -87,58 +85,9 @@ test.describe("S4 — requests, pre-arranged, out of area, Speak with us, messag
     await expect(card).toBeVisible();
   });
 
-  // PARKED 1 Dec 2026, Tom to rule. Since 29 Nov 2026 an out-of-area address stops on the wizard's first screen
-  // (the page with the map, e2e/customer-journey/out-of-area.spec.ts), so a customer never reaches a range, the
-  // "We don't currently visit Werribee" screen or its message step. Red on main since #513, and in this serial
-  // file it also stopped the three tests after it from running. Either the screen is retired with this test, or
-  // the map page gets a way to send a message and this test moves there.
-  test.fixme("Werribee: out of area, a message into the estimate chat once, emailed, the lead saved", async ({ browser }) => {
-    const c = await startCustomer(browser, "werribee", "Werribee", "3030");
-    customers.push(c);
-    await c.page.getByTestId("door-book").click();
-    await expect(c.page.getByRole("heading", { name: "We don’t currently visit Werribee" })).toBeVisible();
-    await expect(c.page.getByText("We are sorry, this address is outside the area we cover for site visits. You are welcome to send us a message and we will let you know if we can help.")).toBeVisible();
-    await c.page.getByTestId("visit-message-go").click();
-    // Details first if we hold none (range first); straight to the box when the gate took them.
-    const details = c.page.getByTestId("visit-details");
-    await expect(details.or(c.page.getByTestId("visit-message"))).toBeVisible();
-    if (await details.count()) {
-      await c.page.getByTestId("visit-name").fill("Wes West");
-      await c.page.getByTestId("visit-email").fill(c.email);
-      await c.page.getByTestId("visit-mobile").fill(c.mobile);
-      await c.page.getByTestId("visit-details-go").click();
-    }
-    await expect(c.page.getByTestId("visit-message")).toBeVisible();
-    await expect(c.page.getByText("Tell us a little about your project and we will reply by email or phone.")).toBeVisible();
-    const text = `Can you do a weatherboard place in Werribee? ${RUN}`;
-    await c.page.getByTestId("visit-message-text").fill(text);
-    await c.page.getByTestId("visit-message-send").click();
-    await expect(c.page.getByRole("heading", { name: "Thank you, your message is with us" })).toBeVisible({ timeout: 45_000 });
-    await expect(c.page.getByText("We will reply within one working day.")).toBeVisible();
-
-    const { data: chat } = await db!.from("estimate_messages").select("id, body, direction").eq("estimate_id", c.estimateId);
-    expect(chat?.length).toBe(1);
-    expect(chat![0]).toMatchObject({ direction: "customer", body: text });
-    // One email to the office with the customer copied (R35). Since 29 Sep a multi-address
-    // send logs ONE row: `to_address` is the first address (the office), the rest ride
-    // `meta.alsoTo` — so the customer's copy is looked for in both.
-    const { data: mail } = await db!.from("messages").select("id, to_address, meta").ilike("body", `%${RUN}%`).eq("channel", "email");
-    expect(mail?.length).toBeGreaterThan(0);
-    const addressed = (m: { to_address: string | null; meta: unknown }) =>
-      [m.to_address ?? "", ...(((m.meta as { alsoTo?: string[] } | null)?.alsoTo) ?? [])].map((a) => a.toLowerCase());
-    expect(mail!.some((m) => addressed(m as { to_address: string | null; meta: unknown }).includes(c.email.toLowerCase())),
-      "the customer is on the email, as the first address or a copy").toBe(true);
-    const { data: acc } = await db!.from("accounts").select("id, name").eq("email", c.email).maybeSingle();
-    expect(acc?.name).toBeTruthy();
-
-    // Section 8, test 17: the same message retried is one message.
-    const { data: rcpt } = await db!.from("customer_message_receipts").select("client_id").eq("estimate_id", c.estimateId).single();
-    const again = await c.page.request.post("/api/visits/message", { data: { estimateId: c.estimateId, clientId: rcpt!.client_id, body: text } });
-    expect(again.status()).toBe(200);
-    expect((await again.json()).repeated).toBe(true);
-    const { data: chat2 } = await db!.from("estimate_messages").select("id").eq("estimate_id", c.estimateId);
-    expect(chat2?.length).toBe(1);
-  });
+  // Tom, 1 Dec 2026: the "We don't currently visit Werribee" screen and its message step are retired. An
+  // out-of-area address stops at the page with the map (e2e/customer-journey/out-of-area.spec.ts; the visit
+  // page's own redirect is in e2e/visit-booking-api.spec.ts test 8).
 
   test("before the range: a visit requested at step 2 has all four fields and books nothing; a message asks for details first and reaches the website chat", async ({ browser }) => {
     const context = await browser.newContext();
@@ -269,7 +218,7 @@ test.describe("S4 — requests, pre-arranged, out of area, Speak with us, messag
     await expect(page.locator(`a[href="/crm/visit-requests/${sorrentoRequestId}"]`)).toHaveCount(0);
 
     // Overdue: a request whose due time has passed reads as overdue.
-    // On another of this run's estimates: the Werribee customer is parked above (the out-of-area stop).
+    // On another of this run's estimates.
     const werribee = customers.find((c) => c.email.startsWith("visit.speak-out."))!;
     expect(werribee?.estimateId, "the late request needs one of this run's estimates").toBeTruthy();
     const { data: late } = await db!.from("visit_requests").insert({ kind: "time", estimate_id: werribee.estimateId, zone: "out_of_area", suburb: "Werribee", postcode: "3030", name: "Late Lane", email: werribee.email, mobile: `+61${werribee.mobile.slice(1)}`, due_at: new Date(Date.now() - 2 * 86_400_000).toISOString() }).select("id").single();

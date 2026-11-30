@@ -17,7 +17,7 @@ import type { ZoneOutcome } from "@/lib/visits/zones";
 type Hold = { id: string; startsAt: string; expiresAt: string; maskedMobile: string };
 type Slot = OfferedDay["slots"][number];
 type SlotWords = { startsAt: string; dayWords: string; timeWords: string; visitEndWords: string; address: string };
-type Screen = "details" | "calendar" | "code" | "done" | "expired" | "request" | "request_sent" | "out_of_area" | "message" | "message_sent";
+type Screen = "details" | "calendar" | "code" | "done" | "expired" | "request" | "request_sent" | "message" | "message_sent";
 const DAYS = [["Mon", 1], ["Tue", 2], ["Wed", 3], ["Thu", 4], ["Fri", 5]] as const;
 const PARTS = [["Morning", "morning"], ["Afternoon", "afternoon"], ["Either", "either"]] as const;
 
@@ -53,7 +53,6 @@ export default function VisitBooking(props: {
   const [err, setErr] = useState("");
   const [note, setNote] = useState("");
   const [screen, setScreen] = useState<Screen>(() => {
-    if (props.zone === "out_of_area") return "out_of_area";
     if (!props.hasContact) return "details";
     if (props.zone === "pre_arranged" || props.zone === "unmapped") return "request";
     if (props.calendar && props.calendar !== "ok") return "request";
@@ -111,7 +110,6 @@ export default function VisitBooking(props: {
     if (!r.ok) { setErr(r.error); return; }
     setHasContact(true);
     countLead(det.mobile); // the details are in (26 Nov 2026: a lead, once per mobile)
-    if (props.zone === "out_of_area") { setScreen("message"); return; }
     if (notBookable) { setScreen("request"); return; }
     await refresh();
     setScreen("calendar");
@@ -242,18 +240,6 @@ export default function VisitBooking(props: {
     );
   }
 
-  if (screen === "out_of_area") {
-    return (
-      <main className="wz-wrap" data-testid="visit-out">
-        {brand}
-        <h1>We don&rsquo;t currently visit {props.suburb ?? "that area"}</h1>
-        <p>We are sorry, this address is outside the area we cover for site visits. You are welcome to send us a message and we will let you know if we can help.</p>
-        <button type="button" className="wz-btn" onClick={() => setScreen(hasContact ? "message" : "details")} data-testid="visit-message-go">Send us a message</button>
-        <p className="wz-chint"><a className="wz-linkish" href={tightenHref}>Back to your estimate</a></p>
-      </main>
-    );
-  }
-
   if (screen === "message") {
     return (
       <main className="wz-wrap" data-testid="visit-message">
@@ -263,7 +249,7 @@ export default function VisitBooking(props: {
         <label className="wz-field"><span>Your message</span><textarea value={message} rows={5} onChange={(e) => setMessage(e.target.value)} data-testid="visit-message-text" /></label>
         {err && <p className="wz-err" role="alert" data-testid="visit-error">{err}</p>}
         <button type="button" className="wz-btn" disabled={busy} onClick={() => void sendMessage()} data-testid="visit-message-send">Send my message</button>
-        <p className="wz-chint"><button type="button" className="wz-linkish" onClick={() => setScreen(props.zone === "out_of_area" ? "out_of_area" : "calendar")}>Back</button></p>
+        <p className="wz-chint"><button type="button" className="wz-linkish" onClick={() => setScreen("calendar")}>Back</button></p>
       </main>
     );
   }
