@@ -28,6 +28,7 @@ Everything we send about a Paint Home job comes from Paint Home: the estimate, t
 - **Enlvn Pty Ltd trading as Paint Home** — the legal entity behind both names.
 
 - **Services** (in the footer: Apartments & units, Interiors, Exteriors, Bigger jobs) — each one takes you to the address box at the top of the home page (since 30 Nov 2026). Type your address there and tap **See my price** to start. They no longer open the estimator directly.
+- **See my price** (top right, and the bar at the bottom of a phone), **Reviews** and **Questions** work from every page (since 30 Nov 2026): on the jobs page, a job page or a legal page they take you to that part of the home page.
 
 ## If something goes wrong
 - **My job is larger than a few rooms.** Enter the address anyway. If it is more than can be priced from your phone, the price screen says so and offers a site visit instead of a call. Everything you have entered is kept; the Paint Group team, who look after larger jobs, will be in touch.

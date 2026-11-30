@@ -13,7 +13,11 @@ import { BRAND_DEFAULTS, type Brand } from "@/lib/marketing/brand";
  *  stays under the reviews, in one FAQ sentence and in the footer). */
 export type NavCopy = { links: Array<{ label: string; href: string }>; otherLabel: string; otherHref: string; cta: string; prefix: string };
 
-export default function Nav({ logoUrl = "", copy, brand = BRAND_DEFAULTS.paintgroup }: { logoUrl?: string; copy?: NavCopy; brand?: Brand }) {
+export default function Nav({ logoUrl = "", copy, brand = BRAND_DEFAULTS.paintgroup, homeHref = "" }: {
+  logoUrl?: string; copy?: NavCopy; brand?: Brand;
+  /** Tom, 30 Nov 2026: "" on the home page (See my price is a plain #top); the home page's path on every other page, where a bare #top did nothing. */
+  homeHref?: string;
+}) {
   const c: NavCopy = copy ?? {
     links: [{ label: "Real jobs, real prices", href: "/work" }, { label: "How it works", href: "#how" }, { label: "For business", href: "#trade" }, { label: "Reviews", href: "#reviews" }],
     otherLabel: "", otherHref: "", cta: "See my price", prefix: "",
@@ -39,7 +43,7 @@ export default function Nav({ logoUrl = "", copy, brand = BRAND_DEFAULTS.paintgr
       </div>
       <div className="right">
         <TelLink where="nav" className="phone">{brand.phoneDisplay}</TelLink>
-        <TrackedLink href="#top" ev="nav_cta" evProps={{ where: "nav" }} className="btn btn-cyan">{c.cta}</TrackedLink>
+        <TrackedLink href={`${homeHref}#top`} ev="nav_cta" evProps={{ where: "nav" }} className="btn btn-cyan">{c.cta}</TrackedLink>
       </div>
     </nav>
   );

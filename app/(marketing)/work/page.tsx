@@ -55,7 +55,7 @@ export default async function WorkPage() {
   return (
     <AudienceProvider audience={audience} brand={brandView(brand)}>
     <div className="shopfront" data-brand={brand.key}>
-      <Nav logoUrl={logoUrl} brand={brand} copy={{ links: [{ label: "Real jobs, real prices", href: "/work" }, { label: "How it works", href: "/#how" }, { label: "Reviews", href: "/#reviews" }], otherLabel: painthome ? "" : audience === "home" ? "For business →" : "For homes →", otherHref: otherAudienceHref(audience), cta: "See my price", prefix }} />
+      <Nav logoUrl={logoUrl} brand={brand} homeHref={prefix || "/"} copy={{ links: [{ label: "Real jobs, real prices", href: "/work" }, { label: "How it works", href: "/#how" }, { label: "Reviews", href: "/#reviews" }], otherLabel: painthome ? "" : audience === "home" ? "For business →" : "For homes →", otherHref: otherAudienceHref(audience), cta: "See my price", prefix }} />
       <main className="sec light" id="jobs">
         <div className="wrap">
           <div className="head">
@@ -70,8 +70,8 @@ export default async function WorkPage() {
           <WorkList jobs={listed} initialProperty={audience === "business" ? "business" : painthome ? "home" : "all"} prefix={prefix} showProperty={!painthome} />
         </div>
       </main>
-      <Footer brand={brand} prefix={prefix} />
-      <CallBar />
+      <Footer brand={brand} prefix={prefix} homeHref={prefix || "/"} />
+      <CallBar homeHref={prefix || "/"} />
     </div>
     {ld.map((block, i) => <script key={i} type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(block) }} />)}
     </AudienceProvider>

@@ -22,7 +22,7 @@ export default async function NotFoundView({ audience }: { audience: Audience })
   return (
     <AudienceProvider audience={audience} brand={brandView(brand)}>
       <div className="shopfront" data-brand={brand.key}>
-        <Nav logoUrl={logoUrl} brand={brand} copy={{ links: [{ label: "Real jobs, real prices", href: "/work" }, { label: "How it works", href: "/#how" }, { label: "Reviews", href: "/#reviews" }], otherLabel: "", otherHref: "", cta: "See my price", prefix }} />
+        <Nav logoUrl={logoUrl} brand={brand} homeHref={prefix || "/"} copy={{ links: [{ label: "Real jobs, real prices", href: "/work" }, { label: "How it works", href: "/#how" }, { label: "Reviews", href: "/#reviews" }], otherLabel: "", otherHref: "", cta: "See my price", prefix }} />
         <main className="sec light" style={{ minHeight: "60svh" }} data-testid="not-found">
           <div className="wrap">
             <div className="mono" style={{ color: "var(--color-tmut)", marginBottom: 12 }}>404</div>
@@ -34,8 +34,8 @@ export default async function NotFoundView({ audience }: { audience: Audience })
             </p>
           </div>
         </main>
-        <Footer brand={brand} prefix={prefix} />
-        <CallBar />
+        <Footer brand={brand} prefix={prefix} homeHref={prefix || "/"} />
+        <CallBar homeHref={prefix || "/"} />
       </div>
     </AudienceProvider>
   );

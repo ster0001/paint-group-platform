@@ -34,6 +34,8 @@ This page covers what the office sees of it today: how the site is served, and t
 
 14. **The footer's Services links.** Apartments & units, Interiors, Exteriors and Bigger jobs all open the address box at the top of the Paint Home home page (since 30 Nov 2026). They used to open the estimator with no address, which showed a returning visitor their last half-finished estimate. No Paint Home page links straight into the estimator now; a price always starts from an address.
 
+15. **See my price, Reviews and Questions on every page.** On pages other than the home page (the jobs page, a job, Privacy, Terms, Warranty, the not-found page) these now open the matching part of the home page. Before 30 Nov 2026 they did nothing there. The same applies on the Paint Group and business sites.
+
 ## What the customer receives
 A Paint Home estimate page (`/e/…`) and a Paint Home invoice (`/i/…`, and the PDF, which is a print of that page) carry the **Paint Home mark**, not the Paint Group wordmark: the dark estimate view shows the slate mark, the white printable card and the invoice show the ink-on-light mark. Emails already carried it. Nothing is rewritten on a sent estimate; the mark is laid over at render from the estimate's or invoice's brand.
 
