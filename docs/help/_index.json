@@ -332,7 +332,7 @@
       "feature": "estimate-chat",
       "role": "staff",
       "title": "A customer's chat message reaches you in the corner of every staff page — and by email and text",
-      "summary": "A message sent from the chat on a customer's estimate becomes a Waiting row in the chat dock on every staff page, emails and texts the staff routed for \"Customer chat message\", or the office address when nobody is; reply from the dock, the builder's Messages or by answering the alert email, and the customer is texted and emailed the reply.",
+      "summary": "A message sent from the chat on a customer's estimate, or texted back by the customer, becomes a Waiting row in the chat dock on every staff page, emails and texts the staff routed for \"Customer chat message\", or the office address when nobody is; reply from the dock, the builder's Messages or by answering the alert email, and the customer is texted and emailed the reply.",
       "path": "docs/help/estimate-chat/staff.md",
       "walkthrough": null,
       "media": [],

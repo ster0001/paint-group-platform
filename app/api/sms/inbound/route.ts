@@ -8,6 +8,7 @@ import { recordMessage } from "@/lib/messaging/record";
 import { toE164Au } from "@/lib/campaigns/sms";
 import { reportError } from "@/lib/monitoring/report";
 import { estimateForSmsReply, postReplyIntoChat } from "@/lib/estimates/replyIntoChat";
+import { alertOfficeOfCustomerChat } from "@/lib/estimates/chat";
 
 /**
  * Twilio's inbound-SMS webhook — the other half of "Reply STOP to opt out".
@@ -21,7 +22,8 @@ import { estimateForSmsReply, postReplyIntoChat } from "@/lib/estimates/replyInt
  *         mobile, and the guard refuses them from the next check onward.
  * START → the flag clears: texting START is the industry-standard re-consent.
  * HELP  → identifies the business, as carriers require.
- * else  → logged to the customer's timeline, so a reply is never invisible.
+ * else  → on the chat of the customer's estimate (the chat box), and logged to
+ *         their timeline, so a reply is never invisible.
  */
 
 export const runtime = "nodejs";
@@ -110,11 +112,17 @@ export async function POST(req: Request) {
 
     // A‑G (Tom, 11 Nov 2026): a reply to a text we sent about an estimate goes on
     // that estimate's chat — the newest such text within the window decides which.
+    // Tom, 1 Dec 2026: every text reply belongs in the chat box, so with no such
+    // text it goes on the newest estimate of the customer the mobile matched, and
+    // the office is told the way a typed chat message tells it.
     const e164 = toE164Au(from);
     if (messageId && e164) {
-      const found = await estimateForSmsReply(db, e164);
+      const found = await estimateForSmsReply(db, e164, matched.map((a) => a.id as string));
       if (found.error) reportError(new Error(found.error), { where: "sms.inbound.estimate", bestEffort: true });
-      if (found.estimateId) await postReplyIntoChat(db, { estimateId: found.estimateId, messageId, text: String(params.Body ?? ""), via: "sms" });
+      if (found.estimateId) {
+        const posted = await postReplyIntoChat(db, { estimateId: found.estimateId, messageId, text: String(params.Body ?? ""), via: "sms" });
+        if (posted === "ok") await alertOfficeOfCustomerChat(db, { by: "id", value: found.estimateId, viaText: true });
+      }
     }
 
     // An ordinary reply: put it on the timeline, answer nothing. An SMS
