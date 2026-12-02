@@ -3,6 +3,7 @@ import { inSlices as sliceRead, type SliceError } from "@/lib/supabase/inSlices"
 import { isQuiet } from "./states";
 import { loadCrmThresholds, type CrmThresholds } from "./thresholds";
 import { invoiceIsOverdue, invoiceBalanceCents, melbourneToday, type DeriveInvoice, type DerivePayment } from "@/lib/invoicing/derive";
+import { loadPastEndJobs, pastEndDayLabel, type PastEndJob } from "@/lib/invoicing/pastEndJobs";
 import { OPEN_STATUSES } from "@/lib/invoicing/stateMachine";
 import { bucketPill, journeyLine, journeyWho, pageLabel, type WizardBucket } from "@/lib/wizard/journey";
 import {
@@ -56,6 +57,14 @@ export const WORK_ITEM_KINDS = [
   "callback_requested",
   "approval_pending",
   "invoice_action",
+  /**
+   * Tom, 3 Dec 2026: "any jobs that are past their end date are flagged in the
+   * calendar to be checked and invoiced". The work order's end date has passed
+   * and contract money is on no invoice, or only on a draft. The rule is
+   * lib/invoicing/jobMoney.ts `pastEndToInvoice`; raising and sending the
+   * invoice clears it.
+   */
+  "job_past_end_uninvoiced",
   "visit_rebook",
   /**
    * Estimates tab & funnel, session 2 (master plan C1, R5): a visit is done and no
@@ -366,6 +375,7 @@ export const KIND_WEIGHT: Record<WorkItemKind, number> = {
   snooze_expired: 16,
   followup_due: 14,
   invoice_action: 18,
+  job_past_end_uninvoiced: 17,
   variation_pending: 16,
   approval_pending: 10,
   broadcast_incomplete: 6,
@@ -525,6 +535,7 @@ export const GROUP_OF_KIND: Record<WorkItemKind, Exclude<FilterGroup, "all">> = 
   broadcast_incomplete: "approvals",
   consent_missing: "approvals",
   invoice_action: "money",
+  job_past_end_uninvoiced: "money",
   change_request: "messages",
   handoff_requested: "messages",
   wizard_ready: "followups",
@@ -928,6 +939,43 @@ export function buildInvoiceItems(invoices: QueueInvoiceRow[], payments: DeriveP
     }
   }
   return items;
+}
+
+// ---- source: job_past_end_uninvoiced (Tom, 3 Dec 2026) ----------------------
+
+/**
+ * A job past its end date with money still to raise. WHICH jobs is
+ * lib/invoicing — `loadPastEndJobs` runs each through the Payments page's own
+ * row (`pastEndToInvoice`); this function only phrases. Keyed on the work
+ * order, so the item is one per job however many drafts it has, and it leaves
+ * by itself the moment the money is on a sent invoice.
+ */
+export function buildPastEndItems(jobs: readonly PastEndJob[], now: Date): WorkItem[] {
+  const dollars = (cents: number) => "$" + Math.round(cents / 100).toLocaleString("en-AU");
+  return jobs.map((j) => {
+    const detail = j.uninvoicedCents > 0
+      ? `${dollars(j.uninvoicedCents)} of the job is not on an invoice yet.${j.notSentCents > 0 ? ` A draft of ${dollars(j.notSentCents)} has not been sent.` : ""}`
+      : `A draft invoice of ${dollars(j.notSentCents)} has not been sent.`;
+    return finish({
+      key: itemKey("job_past_end_uninvoiced", "work_order", j.workOrderId, "final"),
+      kind: "job_past_end_uninvoiced",
+      accountId: j.accountId,
+      subjectRef: { type: "work_order", id: j.workOrderId },
+      title: `${j.address} — finished ${pastEndDayLabel(j.endDate)}, check and invoice`,
+      detail,
+      since: j.endDate,
+      // Ours to do the day after the job was booked to finish — overdue from then.
+      dueAt: melbourneDatePlusDay(j.endDate),
+      action: { label: "Check and invoice", href: `/invoicing?job=${j.estimateId}` },
+    }, { valueCents: j.uninvoicedCents > 0 ? j.uninvoicedCents : j.notSentCents, promisedToCustomer: false }, now);
+  });
+}
+
+/** The calendar day after a yyyy-mm-dd — pure date arithmetic on a Melbourne day, no zone involved. */
+function melbourneDatePlusDay(ymd: string): string {
+  const [y, m, d] = ymd.split("-").map(Number);
+  const next = new Date(Date.UTC(y, m - 1, d + 1));
+  return `${next.getUTCFullYear()}-${String(next.getUTCMonth() + 1).padStart(2, "0")}-${String(next.getUTCDate()).padStart(2, "0")}`;
 }
 
 // ---- source: callback_requested (§3.3) -------------------------------------
@@ -3196,6 +3244,10 @@ export async function buildWorkQueue(supabase: SupabaseClient, now = new Date())
   // read that fills its cap is reported on the queue rather than dropped silently.
   const CAP = { followups: 500, invoices: 500, callbacks: 200, wizard: 300, lapsed: 300, inbound: 400, rebook: 200, quotes: 500 };
   const truncated: string[] = [];
+  // Tom, 3 Dec 2026: jobs past their end date with money still to raise. Started here so it
+  // travels with the reads below; one bounded round trip, and a failure is said, not hidden.
+  const pastEndRead = loadPastEndJobs(supabase, now)
+    .catch((e: unknown) => ({ jobs: [] as PastEndJob[], error: e instanceof Error ? e.message : String(e), truncated: false }));
   const [snoozeAcc, invoices, callbacks, queued, pendingHolds, dismissed, changeReqs, handoffs, wizardRows, lapsedEvents, inboundMsgs, delayedAcc, thresholds, unmappedSuburbs, visitRequests, bookingRules, declinedVisits, movedEvents, gcalConns, zoneEstimators] = await Promise.all([
     supabase.from("accounts")
       .select("id, name, email, snoozed_until, followup_due_at, followup_note")
@@ -3497,6 +3549,9 @@ export async function buildWorkQueue(supabase: SupabaseClient, now = new Date())
     jobAddress: r.estimates?.job_address ?? null,
   }));
   const invIds = invRows.map((r) => r.id);
+  const pastEnd = await pastEndRead;
+  if (pastEnd.error) truncated.push(`jobs past their end date: read failed (${pastEnd.error})`);
+  if (pastEnd.truncated) truncated.push("jobs past their end date");
   const payRows = await inSlices(invIds, (ids) => supabase.from("payments").select("invoice_id, amount_cents, status, paid_on").in("invoice_id", ids));
   const payments: DerivePayment[] = ((payRows) as Array<{ invoice_id: string; amount_cents: number; status: string; paid_on: string | null }>)
     .map((p) => ({ invoiceId: p.invoice_id, amountCents: p.amount_cents, status: p.status, paidOn: p.paid_on }));
@@ -3513,6 +3568,7 @@ export async function buildWorkQueue(supabase: SupabaseClient, now = new Date())
   const raw = [
     ...buildSnoozeItems(snoozeRows, reasons as SnoozeReasonRow[], now),
     ...buildInvoiceItems(invRows, payments, now),
+    ...buildPastEndItems(pastEnd.jobs, now),
     ...buildCallbackItems(cbRows, attempts as ContactEventRow[], names, now, acceptedAt),
     ...buildApprovalItem(queued.count ?? 0, now),
     ...buildMessageApprovalItem(pendingHolds.error ? 0 : pendingHolds.count ?? 0, now),

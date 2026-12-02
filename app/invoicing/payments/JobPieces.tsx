@@ -1,7 +1,7 @@
 import { LANES } from "@/lib/workorder/stages";
 import type { JobMoneyRow, SlotKey } from "@/lib/invoicing/jobMoney";
 import {
-  SLOT_LETTER, SLOT_NAME, STAGE_NAME, actionSpec, lastMessagedText, money, oweOf, pillOf, plural, railLabel, startText, stillToInvoicePill,
+  PAST_END_TITLE, SLOT_LETTER, SLOT_NAME, STAGE_NAME, actionSpec, lastMessagedText, money, oweOf, pastEndText, pillOf, plural, railLabel, startText, stillToInvoicePill,
   type PillView,
 } from "./labels";
 import { AdjustButton, DepositAdjust, OpenJobLink, RowActions } from "./ActionsClient";
@@ -84,6 +84,7 @@ export function JobCard({ row }: { row: JobMoneyRow }) {
           <div className="amt">{owe.amount ? <span className={`owe ${owe.state}`}>{owe.amount}</span> : null}<small>{owe.label}</small></div>
         </div>
         <Context row={row} />
+        {pastEndText(row) ? <span className="pastend" title={PAST_END_TITLE} data-testid={`past-end-${row.estimateId}`}>{pastEndText(row)}</span> : null}
       </div>
       <div className="track">
         <div className="trk-h"><b>{STAGE_NAME[row.lane]}</b><span>{money(row.paidCents)} paid of {money(row.contractCents)}</span></div>

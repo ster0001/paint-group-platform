@@ -88,6 +88,11 @@ const WORDING: Record<string, string> = {
   no_draft_final: "There is no draft final on this job to work out again.",
   // Cancel an unpaid deposit and invoice in full (8 Penderel Court, 15 Oct)
   nothing_to_cancel: "There is no sent, unpaid invoice to cancel on this job — use Invoice in full.",
+  // Dated notes on a job's money (Tom, 3 Dec 2026)
+  no_note: "Write the note first.",
+  note_too_long: "Keep the note under 500 characters.",
+  note_job_missing: "That job no longer exists.",
+  note_missing: "That note has already been deleted.",
   nothing_remaining: "Nothing is left to invoice for the contractor on this job — earlier invoices already cover the agreed pay.",
 };
 
@@ -1091,4 +1096,23 @@ export async function confirmCostAction(raw: unknown): Promise<InvoicingResult> 
     { estimateId: p.data.estimateId ?? undefined },
     "Recorded on the job with the document attached.",
   );
+}
+
+// ---- dated notes on a job's money (Tom, 3 Dec 2026) -----------------------
+
+const moneyNoteInput = z.object({ estimateId: uuid, body: z.string().trim().min(1).max(500) });
+const moneyNoteRef = z.object({ id: uuid, estimateId: uuid });
+
+/** Add a dated note to a job on the Payments page. The date is the row's created_at; job_money_note_add is the only writer. */
+export async function addMoneyNoteAction(raw: unknown): Promise<InvoicingResult> {
+  const p = moneyNoteInput.safeParse(raw);
+  if (!p.success) return { ok: false, message: "Write a note of up to 500 characters." };
+  return call("job_money_note_add", { p_estimate_id: p.data.estimateId, p_body: p.data.body }, { estimateId: p.data.estimateId }, "Note added.");
+}
+
+/** Delete a note written by mistake. */
+export async function deleteMoneyNoteAction(raw: unknown): Promise<InvoicingResult> {
+  const p = moneyNoteRef.safeParse(raw);
+  if (!p.success) return { ok: false, message: "That note couldn't be found." };
+  return call("job_money_note_delete", { p_id: p.data.id }, { estimateId: p.data.estimateId }, "Note deleted.");
 }

@@ -52,8 +52,13 @@ export type PanelJobCost = { id: string; description: string; category: string; 
 /** A material cost on the job with the fields its edit form changes (every row, matched or by hand). */
 export type PanelMaterialRow = { id: string; supplier: string; amountCents: number; invoiceDate: string | null; orderRef: string | null; movementId: string | null };
 
+/** Tom, 3 Dec 2026: one dated note on the job's money (job_money_notes) — `at` is when it was written. */
+export type PanelNote = { id: string; body: string; at: string };
+
 export type PanelData = {
   row: JobMoneyRow;
+  /** Every note on the job, newest first. */
+  notes: PanelNote[];
   /** Tom, 3 Dec: the customer's phone and email, so chasing a payment needs no trip to the estimate. */
   contact: { phone: string | null; email: string | null };
   /** The job's paint and materials orders, for moving a material cost or adding one by hand. */
@@ -81,14 +86,18 @@ export async function loadJobPanel(supabase: SupabaseClient, page: JobMoneyPage,
   if (!row) return null;
   const job = await loadJobMoney(supabase, estimateId);
   const woId = job.wo?.id ?? null;
-  const [costs, booked, chat, ordersRes, matLinksRes] = await Promise.all([
+  const [costs, booked, chat, ordersRes, matLinksRes, notesRes] = await Promise.all([
     woId ? loadJobCosts(supabase, woId) : Promise.resolve({ jobCosts: [], materials: [], expenses: [], loadError: null }),
     woId ? loadBookedLabour(supabase, woId) : Promise.resolve(null),
     supabase.from("estimate_messages").select("body").eq("estimate_id", estimateId).eq("direction", "staff").order("created_at", { ascending: false }).limit(1),
     // Tom, 22 Oct 2026: the job's orders and which order each material cost sits on (CostEdit).
     woId ? realOnly(supabase.from("movements").select("id, kind, title, status")).eq("work_order_id", woId).in("kind", ["paint", "materials"]).neq("status", "cancelled").order("created_at") : Promise.resolve({ data: [], error: null }),
     woId ? realOnly(supabase.from("material_costs").select("id, movement_id")).eq("work_order_id", woId) : Promise.resolve({ data: [], error: null }),
+    // Tom, 3 Dec 2026: the job's dated notes, newest first (staff-only by the table's policy).
+    supabase.from("job_money_notes").select("id, body, created_at").eq("estimate_id", estimateId).order("created_at", { ascending: false }).order("id").limit(200),
   ]);
+  if (notesRes.error) reportError(notesRes.error, { where: "loadJobPanel.notes" });
+  const notes: PanelNote[] = notesRes.error ? [] : ((notesRes.data ?? []) as { id: string; body: string; created_at: string }[]).map((n) => ({ id: n.id, body: n.body, at: n.created_at }));
   if (chat.error) reportError(chat.error, { where: "loadJobPanel.chat", bestEffort: true });
   const contactRow = job.estimate ?? null;
   const contact = { phone: contactRow?.contact_phone?.trim() || null, email: contactRow?.contact_email?.trim() || null };
@@ -162,13 +171,14 @@ export async function loadJobPanel(supabase: SupabaseClient, page: JobMoneyPage,
   const jobCostRows: PanelJobCost[] = costs.jobCosts.map((c) => ({ id: c.id, description: c.description ?? "", category: c.category, amountExCents: c.amount_ex_cents, gstCents: c.gst_cents ?? 0, status: c.status }));
   const materialRows: PanelMaterialRow[] = costs.materials.map((m) => ({ id: m.id, supplier: m.supplier ?? "", amountCents: m.amount_cents, invoiceDate: m.invoice_date ?? null, orderRef: m.order_ref ?? null, movementId: materialOrder[m.id] ?? null }));
   return {
-    row, contact, invoices, orders, materialOrder, jobCostRows, materialRows,
+    row, notes, contact, invoices, orders, materialOrder, jobCostRows, materialRows,
     contractors: page.contractors.filter((c) => c.estimateId === estimateId),
     supplierInvoices: [...page.materials.toApprove, ...page.materials.toPay.flatMap((g) => g.rows), ...page.materials.paid].filter(onJob),
     profit, labourNote: missingRateNote(labour.missingRate), woId, woRef: job.wo?.wo_ref ?? null,
     lastMessage: ((chat.data ?? [])[0] as { body: string } | undefined)?.body ?? null,
     loadProblem: job.loadError?.headline ?? costs.loadError?.headline ?? booked?.loadError?.headline
       ?? (ordersRes.error ? `The job's orders could not be read: ${ordersRes.error.message}` : null)
-      ?? (matLinksRes.error ? `Which order each material sits on could not be read: ${matLinksRes.error.message}` : null),
+      ?? (matLinksRes.error ? `Which order each material sits on could not be read: ${matLinksRes.error.message}` : null)
+      ?? (notesRes.error ? `The notes on this job could not be read: ${notesRes.error.message}` : null),
   };
 }
