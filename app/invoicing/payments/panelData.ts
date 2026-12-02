@@ -54,6 +54,8 @@ export type PanelMaterialRow = { id: string; supplier: string; amountCents: numb
 
 export type PanelData = {
   row: JobMoneyRow;
+  /** Tom, 3 Dec: the customer's phone and email, so chasing a payment needs no trip to the estimate. */
+  contact: { phone: string | null; email: string | null };
   /** The job's paint and materials orders, for moving a material cost or adding one by hand. */
   orders: PanelOrder[];
   /** material cost id → the order it sits on (null = none yet). */
@@ -88,6 +90,8 @@ export async function loadJobPanel(supabase: SupabaseClient, page: JobMoneyPage,
     woId ? realOnly(supabase.from("material_costs").select("id, movement_id")).eq("work_order_id", woId) : Promise.resolve({ data: [], error: null }),
   ]);
   if (chat.error) reportError(chat.error, { where: "loadJobPanel.chat", bestEffort: true });
+  const contactRow = job.estimate ?? null;
+  const contact = { phone: contactRow?.contact_phone?.trim() || null, email: contactRow?.contact_email?.trim() || null };
 
   const today = melbourneToday(now);
   const derivePays = toDerivePayments(job.payments);
@@ -158,7 +162,7 @@ export async function loadJobPanel(supabase: SupabaseClient, page: JobMoneyPage,
   const jobCostRows: PanelJobCost[] = costs.jobCosts.map((c) => ({ id: c.id, description: c.description ?? "", category: c.category, amountExCents: c.amount_ex_cents, gstCents: c.gst_cents ?? 0, status: c.status }));
   const materialRows: PanelMaterialRow[] = costs.materials.map((m) => ({ id: m.id, supplier: m.supplier ?? "", amountCents: m.amount_cents, invoiceDate: m.invoice_date ?? null, orderRef: m.order_ref ?? null, movementId: materialOrder[m.id] ?? null }));
   return {
-    row, invoices, orders, materialOrder, jobCostRows, materialRows,
+    row, contact, invoices, orders, materialOrder, jobCostRows, materialRows,
     contractors: page.contractors.filter((c) => c.estimateId === estimateId),
     supplierInvoices: [...page.materials.toApprove, ...page.materials.toPay.flatMap((g) => g.rows), ...page.materials.paid].filter(onJob),
     profit, labourNote: missingRateNote(labour.missingRate), woId, woRef: job.wo?.wo_ref ?? null,

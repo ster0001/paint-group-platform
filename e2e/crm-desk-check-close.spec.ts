@@ -10,7 +10,7 @@ import { serviceClient } from "./fixtures/woLoop";
  *   1. Once an estimate has been SENT for that customer, the card goes by
  *      itself. Work items are derived, so the rule lives in the derivation
  *      (lib/crm/work-queue.ts buildDeskCheckItems), not in a stored dismissal.
- *   2. "Not this one" on that card just closes it — one tap, no presets, no
+ *   2. "Stop follow-up" on that card just closes it — one tap, no presets, no
  *      reason box — and it stays closed after a reload.
  *
  * Staff-only screen: there is no customer view of CRM Today to drive, so
@@ -117,7 +117,7 @@ test.describe("CRM Today · fix the price without a visit (Tom, 8 Oct)", () => {
     expect(await gotoTodayWith(page, TODAY, card(page, title)), "a sent estimate for the customer → gone").toBe(0);
   });
 
-  test("“Not this one” just closes it — no form — and it stays closed", async ({ page }) => {
+  test("“Stop follow-up” just closes it — no form — and it stays closed", async ({ page }) => {
     test.setTimeout(180_000);
     const accountId = await seedAccount("dismiss");
     const title = `Desk close dismiss ${run}`;
@@ -127,7 +127,7 @@ test.describe("CRM Today · fix the price without a visit (Tom, 8 Oct)", () => {
     const c = card(page, title);
     expect(await gotoTodayWith(page, TODAY, c)).toBeGreaterThan(0);
 
-    await c.getByRole("button", { name: "Not this one" }).click();
+    await c.getByRole("button", { name: "Stop follow-up" }).click();
     // No presets, no "why?" box — the card simply goes.
     await expect(page.locator(".qdreason")).toHaveCount(0);
     await expect(c).toHaveCount(0, { timeout: 15_000 });

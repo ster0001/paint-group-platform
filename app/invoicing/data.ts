@@ -400,7 +400,7 @@ export async function loadDashboard(supabase: SupabaseClient) {
 export async function loadJobMoney(supabase: SupabaseClient, estimateId: string) {
   const [{ data: estimate }, ledgerRes, { data: invoices, error: invoicesError }, { data: wo }] = await Promise.all([
     supabase.from("estimates")
-      .select("id, title, accepted_name, accepted_at, job_address:sent_snapshot->>jobAddress, job_title:sent_snapshot->>jobTitle")
+      .select("id, title, accepted_name, accepted_at, job_address:sent_snapshot->>jobAddress, job_title:sent_snapshot->>jobTitle, contact_phone:builder_state->contact->>phone, contact_email:builder_state->contact->>email")
       .eq("id", estimateId).maybeSingle(),
     supabase.rpc("invoice_ledger_staff", { p_estimate_id: estimateId }),
     supabase.from("invoices").select(INVOICE_SELECT)
@@ -442,6 +442,8 @@ export async function loadJobMoney(supabase: SupabaseClient, estimateId: string)
   return {
     estimate: estimate as {
       id: string; title: string | null; accepted_name: string | null; accepted_at: string | null;
+      /** Tom, 3 Dec: shown on the invoice and the job panel, for chasing. */
+      contact_phone?: string | null; contact_email?: string | null;
       job_address: string | null; job_title: string | null;
     } | null,
     ledger,

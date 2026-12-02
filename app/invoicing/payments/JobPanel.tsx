@@ -148,6 +148,13 @@ export function JobPanel({ d, tab, tabHref, closeHref, closeLabel, today, termsD
         </div>
         <h2>{r.address}</h2>
         <div className="cust">{r.customer || "Customer on the work order"}{r.contractor ? ` · ${r.contractor}` : ""}{r.variationsCents ? ` · includes ${money(r.variationsCents)} of variations` : ""}</div>
+        {d.contact.phone || d.contact.email ? (
+          <div className="cust" data-testid="money-contact">
+            {d.contact.phone ? <a href={`tel:${d.contact.phone.replace(/\s+/g, "")}`}>☎ {d.contact.phone}</a> : null}
+            {d.contact.phone && d.contact.email ? " · " : null}
+            {d.contact.email ? <a href={`mailto:${d.contact.email}`}>{d.contact.email}</a> : null}
+          </div>
+        ) : null}
       </div>
       <div className="db">
         {d.loadProblem ? <div className="note">{d.loadProblem}</div> : null}

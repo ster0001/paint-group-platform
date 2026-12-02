@@ -108,7 +108,9 @@ export function stillToInvoicePill(r: JobMoneyRow): PillView | null {
 export function whatText(r: JobMoneyRow): string {
   if (r.section === "paid_in_full") return "Paid in full";
   const o = oweOf(r);
-  if (!o.label) return "Nothing due yet";
+  // Tom, 3 Dec: "'nothing due yet' when something is fully paid?" — every invoice raised
+  // so far is paid; say that, and what is still to be invoiced.
+  if (!o.label) return r.paidCents > 0 ? (r.uninvoicedCents > 0 ? `Paid to date · ${money(r.uninvoicedCents)} still to invoice` : "Paid to date") : "Nothing due yet";
   const text = o.label.charAt(0).toUpperCase() + o.label.slice(1);
   return r.health === "need" || r.health === "noinv" ? `${text}, ${startText(r).toLowerCase()}` : text;
 }
