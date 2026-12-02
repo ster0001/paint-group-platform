@@ -39,6 +39,9 @@ type ScheduleFilters = { tiers: string[]; contractorIds: string[]; onlyOfferable
 type SavedView = BoardSavedView<ScheduleFilters>;
 
 /** What a drag carries: a tray job, or a block already on the board. */
+type PastEndFlag = { workOrderId: string; estimateId: string; address: string; woRef: string; finished: string };
+const PAST_END_TITLE = "Past its end date — check and invoice";
+
 type DragPayload = { kind: "tray"; job: TrayJob } | { kind: "block"; block: Block };
 /** What the ghost says about the cell under the pointer. */
 type DropCheck = { blocked: boolean; held: boolean; start: string; end: string };
@@ -62,6 +65,8 @@ export default function ScheduleBoard({
   savedViews,
   approvals,
   errors,
+  pastEnd = [],
+  pastEndProblem = null,
 }: {
   lanes: Lane[];
   blocks: Block[];
@@ -72,8 +77,16 @@ export default function ScheduleBoard({
   savedViews: SavedView[];
   approvals: { offer: BookingOffer; woRef: string; title: string; contractorName: string }[];
   errors: string[];
+  /**
+   * Tom, 3 Dec 2026: jobs past their end date with money still to raise ("check and
+   * invoice"). Decided on the server by lib/invoicing/pastEndJobs.ts — the board only
+   * marks the blocks and lists them; it works nothing out.
+   */
+  pastEnd?: PastEndFlag[];
+  pastEndProblem?: string | null;
 }) {
   const router = useRouter();
+  const pastEndByWo = useMemo(() => new Map(pastEnd.map((j) => [j.workOrderId, j])), [pastEnd]);
   const supabase = createClient();
 
   /**
@@ -1031,7 +1044,7 @@ export default function ScheduleBoard({
       )}
       renderBlock={(b, bind) => (
         <div
-          className={`blk ${b.kind}${b.assignmentId && !b.acceptedAt ? " hollow" : ""}${b.appointmentId ? " visit" : ""}`}
+          className={`blk ${b.kind}${b.assignmentId && !b.acceptedAt ? " hollow" : ""}${b.appointmentId ? " visit" : ""}${b.workOrderId && b.kind !== "hold" && b.kind !== "unavailable" && pastEndByWo.has(b.workOrderId) ? " past-end" : ""}`}
           data-testid={b.assignmentId ? "assignment-block" : b.holdId ? "hold-block" : b.appointmentId ? "visit-block" : undefined}
           data-assignment-id={b.assignmentId}
           data-hold-id={b.holdId}
@@ -1060,6 +1073,19 @@ export default function ScheduleBoard({
                               )}
                               {b.assignmentId && !b.acceptedAt && <span className="crew">NOT YET SEEN</span>}
                             </div>
+                            {/* Tom, 3 Dec 2026: past its end date, money still to raise. A link, so it stops the block's own click and drag. */}
+                            {b.workOrderId && b.kind !== "hold" && b.kind !== "unavailable" && pastEndByWo.has(b.workOrderId) && (
+                              <a
+                                className="inv-flag"
+                                href={`/invoicing?job=${pastEndByWo.get(b.workOrderId)!.estimateId}`}
+                                title={PAST_END_TITLE}
+                                data-testid="past-end-flag"
+                                onPointerDown={(e) => e.stopPropagation()}
+                                onClick={(e) => e.stopPropagation()}
+                              >
+                                Invoice?
+                              </a>
+                            )}
                             {b.expiresAt && <div className="cd">{coarseCountdown(b.expiresAt)}</div>}
         </div>
       )}
@@ -1090,7 +1116,23 @@ export default function ScheduleBoard({
             ? "No contractors set up yet."
             : "No contractors match this view."
       }
-      header={header}
+      header={<>
+        {header}
+        {(pastEnd.length > 0 || pastEndProblem) && (
+          <div className="pastend-strip" data-testid="past-end-strip">
+            {pastEndProblem
+              ? <span className="warn">{pastEndProblem}</span>
+              : <>
+                  <b title={PAST_END_TITLE}>Past end date — to invoice ({pastEnd.length})</b>
+                  {pastEnd.map((j) => (
+                    <a key={j.workOrderId} href={`/invoicing?job=${j.estimateId}`} title={`${PAST_END_TITLE} · ${j.woRef}`} data-testid="past-end-job">
+                      {j.address.split(",")[0]} <span>finished {j.finished}</span>
+                    </a>
+                  ))}
+                </>}
+          </div>
+        )}
+      </>}
       tray={trayNode}
     >
       {/* confirm a drop */}

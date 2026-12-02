@@ -6,7 +6,8 @@ import { Pills, Rail } from "./JobPieces";
 import { CiButtons, CostButtons, MatButtons, RowActions, type ActionSpec, type MatSpec } from "./ActionsClient";
 import { AddCostButton, InvoiceCardActions, MoneyInLinks, OpenChatButton, RedraftFinal, type CardSpec } from "./PanelClient";
 import { AddMaterialCostButton, EditJobCostButton, EditMaterialButton } from "./CostEdit";
-import { KIND_NAME, STAGE_NAME, actionSpec, money, plural, shortDate, startText } from "./labels";
+import { AddMoneyNote, DeleteMoneyNote } from "./MoneyNotes";
+import { KIND_NAME, PAST_END_TITLE, STAGE_NAME, actionSpec, money, noteDateLong, pastEndText, plural, shortDate, startText } from "./labels";
 import type { PanelData, PanelInvoice } from "./panelData";
 
 /**
@@ -158,6 +159,7 @@ export function JobPanel({ d, tab, tabHref, closeHref, closeLabel, today, termsD
       </div>
       <div className="db">
         {d.loadProblem ? <div className="note">{d.loadProblem}</div> : null}
+        {pastEndText(r) ? <div className="note" title={PAST_END_TITLE} data-testid="past-end-panel">{pastEndText(r)}.</div> : null}
         <div className="stagebox">
           <div className="trk-h"><b>{STAGE_NAME[r.lane]}{r.lane === "pre_start" || r.lane === "booking_confirmed" ? `, ${startText(r).toLowerCase()}` : ""}</b><span>{r.section === "paid_in_full" ? "Paid in full" : ""}</span></div>
           <Rail row={r} />
@@ -168,6 +170,21 @@ export function JobPanel({ d, tab, tabHref, closeHref, closeLabel, today, termsD
           <div><small>Job total</small><b>{money(r.contractCents)}</b></div>
           <div><small>Paid</small><b style={{ color: "var(--green-t)" }}>{money(r.paidCents)}</b></div>
           <div><small>Still owing</small><b style={{ color: still > 0 ? "var(--orange-t)" : "var(--green-t)" }}>{money(Math.max(0, still))}</b></div>
+        </div>
+        {/* Tom, 3 Dec 2026: every dated note on the job's money, newest first. Append-only; ✕ is for a mistake. */}
+        <div className="notes" data-testid="money-notes-panel">
+          <h3>Notes</h3>
+          {d.notes.length ? (
+            <ul>
+              {d.notes.map((n) => (
+                <li key={n.id} data-testid="money-note-item">
+                  <time dateTime={n.at}>{noteDateLong(n.at)}</time><span className="t">{n.body}</span>
+                  <DeleteMoneyNote id={n.id} estimateId={r.estimateId} />
+                </li>
+              ))}
+            </ul>
+          ) : <p className="none">No notes on this job yet.</p>}
+          <AddMoneyNote estimateId={r.estimateId} label="+ Add a note" />
         </div>
         <div className="tabs">
           <Link className={tab === "in" ? "on" : undefined} href={tabHref("in")}>Money in</Link>

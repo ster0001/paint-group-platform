@@ -15,6 +15,8 @@ import {
   buildQuietQuoteItems, type QuietQuoteRow, estimatesPageItems, estimatesWorkQueueItems, buildHoursPendingItems, answeredByAcceptance,
   buildEstimateAfterVisitItems, type VisitDoneRow, GROUP_OF_KIND,
 } from "./work-queue";
+import { buildPastEndItems, homeOf } from "./work-queue";
+import type { PastEndJob } from "@/lib/invoicing/pastEndJobs";
 
 /** Mid-afternoon Melbourne, mid-week. Every test pins its own clock. */
 const NOW = new Date("2026-08-31T05:00:00.000Z"); // 15:00 AEST
@@ -581,5 +583,41 @@ describe("estimate_after_visit — visit done, estimate not sent (Estimates tab 
   it("it sits in the follow-ups chip and the customer can see it going unanswered", () => {
     expect(GROUP_OF_KIND.estimate_after_visit).toBe("followups");
     expect(isCustomerVisible("estimate_after_visit")).toBe(true);
+  });
+});
+
+describe("job_past_end_uninvoiced source (Tom, 3 Dec 2026)", () => {
+  const job = (over: Partial<PastEndJob> = {}): PastEndJob => ({
+    workOrderId: "w1", estimateId: "e1", accountId: "a1", woRef: "WO-0001", address: "6 Lorikeet Lane, Northcote", customer: "Fictional Customer",
+    endDate: "2026-08-30", uninvoicedCents: 700_000, notSentCents: 0, ...over,
+  });
+
+  it("one item per job, keyed on the work order, opening the job on the Payments page", () => {
+    const [item, ...rest] = buildPastEndItems([job()], NOW);
+    expect(rest).toHaveLength(0);
+    expect(item.key).toBe("job_past_end_uninvoiced:work_order:w1:final");
+    expect(item.title).toBe("6 Lorikeet Lane, Northcote — finished Sun 30 Aug, check and invoice");
+    expect(item.detail).toContain("$7,000");
+    expect(item.action).toEqual({ label: "Check and invoice", href: "/invoicing?job=e1" });
+    expect(item.valueCents).toBe(700_000);
+    expect(item.subjectRef).toEqual({ type: "work_order", id: "w1" });
+  });
+
+  it("is due the day after the end date: today when it ended yesterday, overdue after that", () => {
+    expect(buildPastEndItems([job({ endDate: "2026-08-30" })], NOW)[0].bucket).toBe("today");
+    expect(buildPastEndItems([job({ endDate: "2026-08-20" })], NOW)[0].bucket).toBe("overdue");
+  });
+
+  it("says a draft has not been sent when that is all that is left", () => {
+    const [item] = buildPastEndItems([job({ uninvoicedCents: 0, notSentCents: 250_000 })], NOW);
+    expect(item.detail).toBe("A draft invoice of $2,500 has not been sent.");
+    expect(item.valueCents).toBe(250_000);
+  });
+
+  it("is a money item worked in the CRM queue, and can be dismissed like any other", () => {
+    expect(GROUP_OF_KIND.job_past_end_uninvoiced).toBe("money");
+    expect(homeOf("job_past_end_uninvoiced")).toBe("crm");
+    const items = buildPastEndItems([job()], NOW);
+    expect(applyDismissals(items, [{ item_key: items[0].key, until: null }], NOW)).toEqual([]);
   });
 });

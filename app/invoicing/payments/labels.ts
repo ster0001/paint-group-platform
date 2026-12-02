@@ -39,6 +39,26 @@ export function longToday(now: Date): string {
     .format(now).replace(",", "");
 }
 
+const NOTE_DAY = new Intl.DateTimeFormat("en-AU", { day: "numeric", month: "short", timeZone: "Australia/Melbourne" });
+const NOTE_DAY_YEAR = new Intl.DateTimeFormat("en-AU", { day: "numeric", month: "short", year: "numeric", timeZone: "Australia/Melbourne" });
+/** A note's date — "3 Dec", the Melbourne calendar day it was written (Tom, 3 Dec 2026). */
+export const noteDate = (at: string): string => NOTE_DAY.format(new Date(at));
+/** The same day with its year, for the job panel's full list. */
+export const noteDateLong = (at: string): string => NOTE_DAY_YEAR.format(new Date(at));
+/** "3 Dec — promised Friday": the newest note as a row or a card shows it; null when the job has none. */
+export function noteLine(r: JobMoneyRow): string | null {
+  return r.latestNote ? `${noteDate(r.latestNote.at)} — ${r.latestNote.body}` : null;
+}
+
+/**
+ * Tom, 3 Dec 2026: a job past its end date with money still to raise. The rule is
+ * the row's (`pastEnd`, lib/invoicing/jobMoney.ts); these are only the words.
+ */
+export const PAST_END_TITLE = "Past its end date — check and invoice";
+export function pastEndText(r: JobMoneyRow): string | null {
+  return r.pastEnd && r.endDate ? `Finished ${shortDate(r.endDate)} — check and invoice` : null;
+}
+
 /** When the job starts, as the deposit chase reads it. */
 export function startText(r: JobMoneyRow): string {
   if (r.underWay) return "Job already under way";

@@ -93,7 +93,7 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Pro
 
   const now = new Date();
   const supabase = await createClient();
-  const [{ input, failure }, settingsRes, expenses] = await Promise.all([
+  const [{ input, failure, notesProblem }, settingsRes, expenses] = await Promise.all([
     loadJobMoneyInput(supabase, now),
     supabase.from("settings").select("key, value").eq("key", "invoicing"),
     // 8b: the expense queues — the Contractors card counts them; receipts are signed only when the tab is open.
@@ -189,6 +189,7 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Pro
             {view !== "chase" ? <Suspense fallback={null}><ShowPaid on={showPaid} /></Suspense> : null}
             <BrandFilterChips value={brandFilter} className="fchips" chipClass={(on) => (on ? "on" : "")} hrefFor={(b) => href({ brand: b === "all" ? null : b })} />
           </div>
+          {notesProblem ? <div className="note" data-testid="money-notes-problem">{notesProblem}</div> : null}
           <div>
             {view === "chase" ? <ChaseView rows={notPaid} hiddenDrafts={page.hiddenDraftCount} expandOffer={!!(q || stage)} href={href} /> : null}
             {view === "board" ? <BoardView rows={showPaid ? rows : notPaid} /> : null}

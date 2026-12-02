@@ -23,7 +23,7 @@ import { realOnly } from "@/lib/demo/scope";
 
 type EstimateRow = { id: string; accepted_name: string | null; accepted_total_cents: number | null; total_cents: number | null; title: string | null; job_address: string | null; brand?: string | null };
 type WorkOrderRow = {
-  estimate_id: string; wo_ref: string; stage: WoStage; start_date: string | null; id: string;
+  estimate_id: string; wo_ref: string; stage: WoStage; start_date: string | null; end_date: string | null; id: string;
   contractors: { company_name: string | null; profiles: { name: string | null } | null } | null;
 };
 type PaymentRow = { invoice_id: string; amount_cents: number; status: string; paid_on: string | null };
@@ -42,15 +42,34 @@ type VendorDb = { id: string; name: string; sender_domains: string[] | null; def
 type MaterialCostDb = { id: string; work_order_id: string | null; supplier: string; amount_cents: number; intake_id: string | null; overhead: boolean | null; invoice_date: string | null; order_ref: string | null; address_text: string | null; created_at: string };
 type ViewRow = { invoice_id: string };
 type ChatRow = { estimate_id: string; created_at: string };
+type LatestNoteRow = { estimate_id: string; body: string; created_at: string; note_count: number };
 
-export async function loadJobMoneyInput(supabase: SupabaseClient, now: Date): Promise<{ input: JobMoneyInput | null; failure: ReadFailure | null }> {
+/**
+ * Tom, 3 Dec 2026: the newest dated note per job and how many there are — ONE
+ * round trip (`job_money_notes_latest`, staff-only by the table's own policy).
+ * Notes are not money: a failed read does not take the ledger down with it, but
+ * it is never shown as "no notes" either — the page says the notes could not be
+ * read.
+ */
+async function loadLatestNotes(supabase: SupabaseClient): Promise<{ rows: LatestNoteRow[]; problem: string | null }> {
+  try {
+    return { rows: await fetchAllRows<LatestNoteRow>((f, t) => supabase.rpc("job_money_notes_latest").range(f, t)), problem: null };
+  } catch (e: unknown) {
+    reportError(e, { where: "loadJobMoneyInput.notes" });
+    return { rows: [], problem: "The notes on these jobs could not be loaded — that is not the same as there being none. Reload the page." };
+  }
+}
+
+export async function loadJobMoneyInput(supabase: SupabaseClient, now: Date): Promise<{ input: JobMoneyInput | null; failure: ReadFailure | null; notesProblem: string | null }> {
+  // Started with the money reads; it reports its own failure and never throws.
+  const notesRead = loadLatestNotes(supabase);
   try {
     const [estimates, workOrders, invoices, payments, variations, cis, intake, jobCosts, views, chats, vendors, materialCosts] = await Promise.all([
       fetchAllRows<EstimateRow>((f, t) => realOnly(supabase.from("estimates")
         .select("id, title, accepted_name, accepted_total_cents, total_cents, brand, job_address:sent_snapshot->>jobAddress"))
         .eq("status", "accepted").order("id").range(f, t)),
       fetchAllRows<WorkOrderRow>((f, t) => realOnly(supabase.from("work_orders")
-        .select("id, estimate_id, wo_ref, stage, start_date, contractors(company_name, profiles(name))"))
+        .select("id, estimate_id, wo_ref, stage, start_date, end_date, contractors(company_name, profiles(name))"))
         .order("id").range(f, t)),
       fetchAllRows<InvoiceRow>((f, t) => realOnly(supabase.from("invoices").select(INVOICE_SELECT)).order("created_at").order("id").range(f, t)),
       fetchAllRows<PaymentRow>((f, t) => supabase.from("payments").select("invoice_id, amount_cents, status, paid_on").order("id").range(f, t)),
@@ -73,6 +92,8 @@ export async function loadJobMoneyInput(supabase: SupabaseClient, now: Date): Pr
       fetchAllRows<VendorDb>((f, t) => supabase.from("vendors").select("id, name, sender_domains, default_category").order("id").range(f, t)),
       fetchAllRows<MaterialCostDb>((f, t) => realOnly(supabase.from("material_costs").select("id, work_order_id, supplier, amount_cents, intake_id, overhead, invoice_date, order_ref, address_text, created_at")).order("id").range(f, t)),
     ]);
+    const notes = await notesRead;
+    const noteOf = new Map(notes.rows.map((n) => [n.estimate_id, n]));
     const lastMessaged = new Map<string, string>();
     for (const m of chats) if ((lastMessaged.get(m.estimate_id) ?? "") < m.created_at) lastMessaged.set(m.estimate_id, m.created_at);
     const viewsByInvoice = new Map<string, number>();
@@ -101,6 +122,9 @@ export async function loadJobMoneyInput(supabase: SupabaseClient, now: Date): Pr
         variations: wo ? variationsByWo.get(wo.id) ?? [] : [],
         lastMessagedAt: lastMessaged.get(e.id) ?? null,
         workOrderId: wo?.id ?? null,
+        endDate: wo?.end_date ?? null,
+        latestNote: noteOf.has(e.id) ? { body: noteOf.get(e.id)!.body, at: noteOf.get(e.id)!.created_at } : null,
+        noteCount: noteOf.get(e.id)?.note_count ?? 0,
       };
     });
 
@@ -113,6 +137,7 @@ export async function loadJobMoneyInput(supabase: SupabaseClient, now: Date): Pr
 
     return {
       failure: null,
+      notesProblem: notes.problem,
       input: {
         jobs, invoices: jobInvoices, payments: derivePayments,
         contractorInvoices: cis.map((c) => ({
@@ -148,6 +173,6 @@ export async function loadJobMoneyInput(supabase: SupabaseClient, now: Date): Pr
     };
   } catch (e: unknown) {
     reportError(e, { where: "loadJobMoneyInput" });
-    return { input: null, failure: loadFailure({ message: e instanceof Error ? e.message : String(e) }) };
+    return { input: null, notesProblem: null, failure: loadFailure({ message: e instanceof Error ? e.message : String(e) }) };
   }
 }

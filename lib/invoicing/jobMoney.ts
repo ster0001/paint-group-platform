@@ -49,7 +49,15 @@ export type JobMoneyJob = {
   lastMessagedAt?: string | null;
   /** The job's work order, when it has one — costs and supplier documents hang off it. */
   workOrderId?: string | null;
+  /** work_orders.end_date (yyyy-mm-dd) — the day the job is booked to finish. */
+  endDate?: string | null;
+  /** Tom, 3 Dec 2026: the office's newest dated note on the job's money, and how many there are (job_money_notes). */
+  latestNote?: MoneyNote | null;
+  noteCount?: number;
 };
+
+/** A dated note as a row carries it: the words and when they were written (an ISO timestamp). */
+export type MoneyNote = { body: string; at: string };
 
 /** An invoice as the row needs it: the derive shape plus its number and when it was drafted. */
 export type JobMoneyInvoice = DeriveInvoice & {
@@ -205,7 +213,38 @@ export type JobMoneyRow = {
   lastMessagedDays: number | null;
   /** Leftover drafts hidden by rule (§6.1 $0 drafts, §6.2 deposit drafts beside a final). Never deleted. */
   hiddenDraftIds: string[];
+  /** The work order's booked finish day (yyyy-mm-dd); null when there is none. */
+  endDate: string | null;
+  /** Past its end date with contract money not yet raised — `pastEndToInvoice`. */
+  pastEnd: boolean;
+  /** Still owing on the job's visible DRAFT invoices — raised on paper, never sent. */
+  notSentCents: number;
+  /** The newest dated note on the job's money; null when there is none. */
+  latestNote: MoneyNote | null;
+  noteCount: number;
 };
+
+/**
+ * Tom, 3 Dec 2026: "any jobs that are past their end date are flagged in the
+ * calendar to be checked and invoiced". ONE rule, read by the Payments page,
+ * the Schedule and the work queue (`job_past_end_uninvoiced`):
+ *
+ *   · the work order's end date is before today (a Melbourne calendar day), and
+ *   · contract money is still on no invoice, or only on a draft — the final has
+ *     not been raised and sent.
+ *
+ * A job invoiced in full (every dollar on a sent invoice) or paid in full is
+ * never flagged, whatever its dates. The figures are the row's own; nothing
+ * about money is worked out again here.
+ */
+export function pastEndToInvoice(
+  job: { endDate: string | null; uninvoicedCents: number; draftCents: number; paidInFull: boolean },
+  today: string,
+): boolean {
+  if (!job.endDate || job.endDate >= today) return false;
+  if (job.paidInFull) return false;
+  return job.uninvoicedCents > 0 || job.draftCents > 0;
+}
 
 /** Booking confirmed through Walkthrough: a deposit not in on these is `need` (§4.1). */
 const NEED_LANES: ReadonlySet<Lane> = new Set(["booking_confirmed", "pre_start", "in_progress", "qa", "walkthrough"]);
@@ -366,7 +405,15 @@ export function jobMoneyRow(
     : visible.some((i) => invoiceBalanceCents(i, payments) > 0) ? "waiting"
     : "nothing";
 
+  const paidInFull = section === "paid_in_full";
+  // What is still owing on visible drafts — money raised on paper but never sent.
+  const draftCents = visible.filter((i) => i.status === "draft").reduce((s, i) => s + Math.max(0, invoiceBalanceCents(i, payments)), 0);
+
   return {
+    endDate: job.endDate ?? null,
+    pastEnd: pastEndToInvoice({ endDate: job.endDate ?? null, uninvoicedCents, draftCents, paidInFull }, today),
+    latestNote: job.latestNote ?? null, noteCount: job.noteCount ?? 0,
+    notSentCents: draftCents,
     estimateId: job.estimateId, brand: job.brand ?? null, workOrderId: job.workOrderId ?? null, address: job.address, customer: job.customer, woRef: job.woRef, contractor: job.contractor,
     lane, startDate: job.startDate,
     startsInDays: job.startDate ? daysBetween(today, job.startDate) : null,

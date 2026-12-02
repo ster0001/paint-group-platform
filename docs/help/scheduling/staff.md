@@ -108,6 +108,8 @@ When a client is close to saying yes and you want to keep the painter's week for
 - **WE CANCELLED — …** (red) on a tray card — the office cancelled a booking; the reason follows.
 - **… DIDN'T ACCEPT WITHIN 24 HOURS — MOVED BACK** (amber) on a tray card — the offer lapsed.
 - **READY** on a contractor row — insurance valid, can be offered work. **SUSPENDED** — cannot be offered work. **EMPLOYEE** — one of our own painters; jobs are assigned, not offered.
+- **Past end date — to invoice (N)**, amber strip above the board — jobs whose finish date has passed with part of the job not yet on a sent invoice (since 3 Dec 2026). Press a job to open it on the Payments page, check it is finished, and send the final invoice. The strip is not shown when there are none.
+- **Amber outline with Invoice?** on a block — the same job, when its block is in the dates on screen. Press **Invoice?** to open it on the Payments page. If the job is still running, change its finish date from the block and the mark goes.
 - **0/1 ON**, **2/1 OVER** — jobs on the row against the painters on their crew; OVER means they are double-booked.
 
 ## If something goes wrong

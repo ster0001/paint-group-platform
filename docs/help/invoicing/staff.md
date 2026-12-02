@@ -121,7 +121,28 @@ A deposit invoice lists every line item from the accepted estimate under **Contr
 - **"Paid to date".** A job whose invoices so far are all paid, with part of the contract not yet invoiced, reads **Paid to date · $X still to invoice** on its card (it used to read "Nothing due yet").
 - **GST-free purchase.** When you add or edit a cost, tick **This is a GST-free purchase** and the GST is set to $0, so the whole amount counts as cost. Untick it and the GST goes back to one eleventh of the total.
 
+## Notes on a job's money (3 Dec 2026)
+Use a note to record what was said while chasing a payment, such as "promised Friday".
+1. On **Customers**, open **By job stage** or **All jobs**.
+2. Find the job and press **+ note**.
+3. Type the note (up to 500 characters) and press **Save**.
+
+The note appears on the job as **3 Dec — promised Friday**: the day you saved it, then your words. In **All jobs** it sits in the **Notes** column. The newest note shows; when a job has more than one it also says how many.
+
+Open the job to see every note, newest first, under **Notes** in the job panel. Press **+ Add a note** there to add another. Notes cannot be edited. To remove one written by mistake, press **✕** beside it.
+
+Only staff can see these notes. Customers and painters cannot.
+
+## Jobs past their end date, to check and invoice (3 Dec 2026)
+A job is flagged when its finish date on the Schedule has passed and part of the job is still on no invoice, or only on a draft that has not been sent.
+- On this page the job reads **Finished Tue 1 Dec — check and invoice**, in orange, on its card, its row and in the job panel.
+- On **Today** (CRM) it is a **Money** item: "<address> — finished <day>, check and invoice", with the amount not yet invoiced. **Check and invoice** opens the job here.
+- On the **Schedule** it is listed in the **Past end date — to invoice** strip above the board, and its block wears an amber **Invoice?** mark.
+
+Check the job is finished, then create and send the final invoice. The flag clears by itself once the whole job is on a sent invoice. A job invoiced in full or paid in full is never flagged. If the job is still running, change its finish date on the Schedule and the flag goes.
+
 ## If something goes wrong
+- **"The notes on these jobs could not be loaded."** The notes failed to read; the money on the page is still right. Reload; if it stays, the error has already been reported.
 - **A red box saying the payments could not be loaded.** Something failed to read; the page is not empty. Reload; if it stays, the error has already been reported.
 - **"Nothing is left to invoice for the contractor on this job."** Earlier contractor invoices already cover the agreed pay. Check the offer and variations on the work order.
 - **"Check the amount and try again."** The amount is more than the balance plus 5 per cent, or zero. Check what was received.
