@@ -126,7 +126,9 @@ export default function StaffChatDock() {
       // Once per customer line: an unread line that already popped stays a badge on the pill.
       if (unannounced) {
         announcedRef.current = announced; writeAnnounced(announced);
-        setOpen(true);
+        // Tom, 3 Dec: with the bell off the dock neither chimes nor pops open — the
+        // red count on the pill is the only sign. Another person may be the one answering.
+        if (sound) setOpen(true);
         // Quiet on the very first load only when nothing is new; a customer
         // already waiting when the page opens still deserves the chime.
         if (sound) chime(volumeRef.current);
@@ -211,7 +213,7 @@ export default function StaffChatDock() {
                 <b>Customer chats</b>
                 <span className="dk-sub">{waitingCount ? `${waitingCount} waiting for a person` : rows.length ? "Live" : "Nothing open"}</span>
                 <span className="dk-vol" title="Chime volume">
-                  <button type="button" className="dk-sound" onClick={toggleSound} title={sound ? "Mute the chime" : "Chime on a new message"} data-testid="dock-sound">{sound ? "🔔" : "🔕"}</button>
+                  <button type="button" className="dk-sound" onClick={toggleSound} title={sound ? "Turn off the chime and the pop-up" : "Chime and pop up on a new message"} data-testid="dock-sound">{sound ? "🔔" : "🔕"}</button>
                   <input type="range" min={0} max={100} step={5} value={sound ? volume : 0} disabled={!sound}
                     onChange={(e) => setVolumeAndKeep(Number(e.target.value))}
                     onMouseUp={() => { if (sound) chime(volumeRef.current); }}
