@@ -42,13 +42,10 @@ export default function CustomerPanel({ accountId, temperature, followupDueAt, f
   // there is one — it used to reset to "tomorrow" on every visit, which read
   // as the date not having saved. It follows the record when the page refreshes.
   const [pickFollow, setPickFollow] = useState(() => melbourneDay(followupDueAt) ?? localDay(1));
-  const [pickSnooze, setPickSnooze] = useState(() => melbourneDay(snoozedUntil) ?? localDay(7));
   // The record refreshed with a new saved value → the box follows it (state
   // adjusted during render on a prop change, the React-recommended shape).
   const [seenFollow, setSeenFollow] = useState(followupDueAt);
-  const [seenSnooze, setSeenSnooze] = useState(snoozedUntil);
   if (seenFollow !== followupDueAt) { setSeenFollow(followupDueAt); setPickFollow(melbourneDay(followupDueAt) ?? localDay(1)); }
-  if (seenSnooze !== snoozedUntil) { setSeenSnooze(snoozedUntil); setPickSnooze(melbourneDay(snoozedUntil) ?? localDay(7)); }
   const router = useRouter();
 
   const run = (work: () => Promise<CrmResult>) => startTransition(async () => {
@@ -83,7 +80,7 @@ export default function CustomerPanel({ accountId, temperature, followupDueAt, f
       <p className="plabel" style={{ marginTop: 16 }}>Mark hot / warm / cold</p>
       <div className="chips">{tempChip("hot")}{tempChip("warm")}{tempChip("cold")}</div>
 
-      <p className="plabel" style={{ marginTop: 16 }}>Follow up on</p>
+      <p className="plabel" style={{ marginTop: 16 }}>Follow-up date</p>
       <div className="chips">
         <button className="chip" disabled={busy} onClick={() => run(() => setFollowupOn(accountId, localDay(1), reason))}>Tomorrow</button>
         <button className="chip" disabled={busy} onClick={() => run(() => setFollowupOn(accountId, localDay(3), reason))}>3 days</button>
@@ -97,21 +94,17 @@ export default function CustomerPanel({ accountId, temperature, followupDueAt, f
         )}
       </div>
 
-      <p className="plabel" style={{ marginTop: 16 }}>Snooze until</p>
-      <div className="chips">
-        <button className="chip" disabled={busy} onClick={() => run(() => snoozeOn(accountId, localDay(1), reason))}>Tomorrow</button>
-        <button className="chip" disabled={busy} onClick={() => run(() => snoozeOn(accountId, localDay(7), reason))}>Next week</button>
-        <button className="chip" disabled={busy} onClick={() => run(() => snoozeOn(accountId, localDay(30), reason))}>Next month</button>
-        <DateField value={pickSnooze} min={localDay(1)} onChange={setPickSnooze} ariaLabel="Snooze date" testId="snooze-date" />
-        <button className="chip" disabled={busy || !pickSnooze} onClick={() => run(() => snoozeOn(accountId, pickSnooze, reason))}>Set date</button>
-        {snoozeLive && (
+      {/* Tom, 3 Dec: one date. "Snooze until" is gone from here; a snooze set before
+          then still shows so it can be taken off. */}
+      {snoozeLive && (
+        <div className="chips" style={{ marginTop: 8 }}>
           <button className="chip ghost" disabled={busy} onClick={() => run(() => snoozeOn(accountId, null, ""))} data-testid="clear-snooze">
-            Clear (to {fmt(snoozedUntil)})
+            Remove the old snooze (to {fmt(snoozedUntil)})
           </button>
-        )}
-      </div>
+        </div>
+      )}
       <div className="row" style={{ marginTop: 8 }}>
-        <input className="field" placeholder="Why — rides with the reminder or the snooze" value={reason} onChange={(e) => setReason(e.target.value)} />
+        <input className="field" placeholder="Why — rides with the follow-up date" value={reason} onChange={(e) => setReason(e.target.value)} />
       </div>
 
       {said && <p className={`said ${said.ok ? "" : "bad"}`}>{said.message}</p>}

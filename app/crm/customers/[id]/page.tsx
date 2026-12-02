@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
-import { buildTimeline } from "@/lib/crm/timeline";
+import { buildTimeline, discussionRows } from "@/lib/crm/timeline";
+import ClearReminder from "../../ClearReminder";
 import { LANES } from "@/lib/crm/stage";
 import { refreshAccountFacts } from "@/lib/crm/facts";
 import { reportError } from "@/lib/monitoring/report";
@@ -178,6 +179,7 @@ export default async function CustomerRecordPage({ params, searchParams }: { par
   }
 
   const timeline = buildTimeline((events ?? []) as Parameters<typeof buildTimeline>[0]);
+  const discussions = discussionRows(timeline);
   // The latest online-estimate session for this customer, if any (8 Sep).
   const { data: wizRow } = await supabase.from("wizard_drafts").select(WIZARD_SESSION_COLUMNS)
     .eq("account_id", id).order("last_seen_at", { ascending: false, nullsFirst: false }).limit(1).maybeSingle();
@@ -237,8 +239,8 @@ export default async function CustomerRecordPage({ params, searchParams }: { par
               {hold && <span className={`stflag ${a.relationship_state === "delayed" ? "warm" : "hot"}`}>{stateText}</span>}
               {lateInvoices.length > 0 && <span className="stflag hot" data-testid="flag-overdue">{lateInvoices.length === 1 ? "An invoice is overdue" : `${lateInvoices.length} invoices overdue`}</span>}
               {unpaidDeposits.length > 0 && lateInvoices.length === 0 && <span className="stflag warm" data-testid="flag-deposit">Deposit unpaid</span>}
-              {a.followup_due_at && <span className="stflag">Follow up {shortDate(a.followup_due_at)}</span>}
-              {snoozeLive && <span className="stflag">Snoozed to {shortDate(a.snoozed_until)}</span>}
+              {a.followup_due_at && <span className="stflag" data-testid="flag-followup">Follow up {shortDate(a.followup_due_at)}<ClearReminder accountId={a.id} which="reminder" /></span>}
+              {snoozeLive && <span className="stflag">Snoozed to {shortDate(a.snoozed_until)}<ClearReminder accountId={a.id} which="snooze" /></span>}
               {a.temperature && <span className={`stflag ${a.temperature === "hot" ? "hot" : a.temperature === "warm" ? "warm" : ""}`}>{a.temperature[0].toUpperCase() + a.temperature.slice(1)}</span>}
               {a.permit_email === "declined" && <span className="stflag hot">No marketing email</span>}
               {a.permit_sms === "declined" && <span className="stflag hot">No texts</span>}
@@ -257,6 +259,19 @@ export default async function CustomerRecordPage({ params, searchParams }: { par
                 </span>
               )}
             </span>
+            {discussions.length > 0 && (
+              <span className="stdisc" data-testid="status-discussions">
+                <span className="stlabel">Latest discussions</span>
+                {discussions.map((d) => (
+                  <span key={d.id} className="stdrow">
+                    <span className="stdwhen">{shortDate(d.occurredAt)}</span>
+                    <span className="stdlabel">{d.label}</span>
+                    {d.detail}
+                  </span>
+                ))}
+                <a href="#history" className="stdwhen">Everything, in order ↓</a>
+              </span>
+            )}
           </div>
         );
       })()}

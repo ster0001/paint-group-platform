@@ -243,6 +243,14 @@
 /* dismissal — "Not this one" */
 .crm .qdismiss{font-size:10.5px;color:var(--muted);font-weight:600}
 .crm .qdismiss:hover{color:var(--text)}
+/* Tom, 3 Dec: the quick × that takes a reminder's date off */
+.crm .qclear{font-size:15px;line-height:1;width:22px;height:22px;border-radius:999px;border:1px solid var(--line);color:var(--muted);font-weight:700}
+.crm .qclear:hover{color:var(--clay);border-color:var(--clay)}
+.crm .stcard .stflag .qclear{width:16px;height:16px;font-size:12px;margin-left:6px;border:0}
+.crm .stcard .stdisc{display:flex;flex-direction:column;gap:6px;margin-top:6px;padding-top:8px;border-top:1px solid var(--line)}
+.crm .stcard .stdisc .stdrow{font-size:13px;line-height:1.45;color:var(--text)}
+.crm .stcard .stdisc .stdwhen{color:var(--muted);font-size:11.5px;margin-right:6px}
+.crm .stcard .stdisc .stdlabel{font-weight:600;margin-right:6px}
 .crm .qdform{display:grid;gap:7px;width:100%;margin-top:2px}
 .crm .qdpresets{display:flex;gap:5px;flex-wrap:wrap}
 .crm .qdpre{font-size:10.5px;font-weight:600;padding:5px 9px;border-radius:999px;border:1px solid var(--line);color:var(--muted)}

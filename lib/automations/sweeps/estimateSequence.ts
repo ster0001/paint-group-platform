@@ -64,7 +64,17 @@ export async function runEstimateSequenceSweep(db: SupabaseClient, now = new Dat
       .in("status", ["sent", "expired", "declined"]).not("share_token", "is", null)
       .or(`sent_at.gte.${since},declined_at.gte.${declinedSince}`).order("sent_at", { ascending: false }).limit(500);
     if (error) throw error;
-    const rows = (data ?? []) as unknown as Row[];
+    const fetched = (data ?? []) as unknown as Row[];
+    // Tom, 3 Dec: a customer marked lost gets no more follow-up messages about an
+    // estimate. A failed read stops the sweep (thrown, reported below) — never "nobody is lost".
+    const accountIds = [...new Set(fetched.map((r) => r.account_id).filter((x): x is string => !!x))];
+    const lost = new Set<string>();
+    for (let i = 0; i < accountIds.length; i += 100) {
+      const { data: lostRows, error: lostErr } = await db.from("accounts").select("id").in("id", accountIds.slice(i, i + 100)).eq("relationship_state", "lost");
+      if (lostErr) throw lostErr;
+      for (const a of (lostRows ?? []) as { id: string }[]) lost.add(a.id);
+    }
+    const rows = fetched.filter((r) => !r.account_id || !lost.has(r.account_id));
     out.candidates = rows.length;
     if (rows.length === 0) return out;
 
