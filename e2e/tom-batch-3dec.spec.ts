@@ -49,7 +49,7 @@ test.describe("CRM follow-ups: one date, quick ×, lost clears them (Tom, 3 Dec)
   test("the record has one date, shows the discussion at the top, and × takes the date off", async ({ page }) => {
     test.setTimeout(180_000);
     const a = await seedAccount("one");
-    await signIn(page, staff!);
+    await signIn(page, staff!, /home|estimates|today|quote|crm/);
     await page.goto(`/crm/customers/${a.id}`);
     await expect(page.getByTestId("status-card")).toBeVisible({ timeout: 30_000 });
 
@@ -80,7 +80,7 @@ test.describe("CRM follow-ups: one date, quick ×, lost clears them (Tom, 3 Dec)
     const a = await seedAccount("today");
     const due = await db!.from("accounts").update({ followup_due_at: new Date(Date.now() - 2 * 3_600_000).toISOString(), followup_note: "Call back" }).eq("id", a.id);
     if (due.error) throw new Error(`seed reminder: ${due.error.message}`);
-    await signIn(page, staff!);
+    await signIn(page, staff!, /home|estimates|today|quote|crm/);
     const card = page.locator(".qitem", { hasText: `${a.name} — follow-up reminder due` });
     const found = await gotoTodayWith(page, "/crm/today?who=all&f=followups", card);
     expect(found, "the reminder card is on Today").toBeGreaterThan(0);
@@ -98,7 +98,7 @@ test.describe("CRM follow-ups: one date, quick ×, lost clears them (Tom, 3 Dec)
     const a = await seedAccount("lost");
     const due = await db!.from("accounts").update({ followup_due_at: new Date(Date.now() - 2 * 3_600_000).toISOString() }).eq("id", a.id);
     if (due.error) throw new Error(`seed reminder: ${due.error.message}`);
-    await signIn(page, staff!);
+    await signIn(page, staff!, /home|estimates|today|quote|crm/);
     await page.goto(`/crm/customers/${a.id}`);
     await expect(page.getByTestId("flag-followup")).toBeVisible({ timeout: 30_000 });
     await page.getByTestId("state-lost").click();
