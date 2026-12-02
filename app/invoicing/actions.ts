@@ -41,6 +41,10 @@ const WORDING: Record<string, string> = {
   paid_use_credit_note: "A paid invoice is corrected with a credit note, not a void.",
   not_writeoffable: "This invoice can't be written off from its current state.",
   reason_required: "A reason is required.",
+  // Tom's 3 Dec money batch — write-offs and the cash price
+  nothing_to_write_off: "Nothing is owing on this invoice, so there is nothing to write off.",
+  cash_price_amount: "The cash price for this invoice is not that amount — reload the page and check the figure.",
+  cash_price_settled: "This invoice was finished at the cash price — undo the cash payment first.",
   bad_amount: "That amount doesn't look right.",
   bad_percent: "The percentage must be between 0 and 100.",
   exceeds_balance: "That's more than the remaining balance.",
@@ -179,21 +183,45 @@ export async function recordPaymentAction(raw: unknown): Promise<InvoicingResult
       receivedOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
       // ⚑P4 "Send notification of payment": off records the money and emails no one.
       notify: z.boolean().default(true),
+      // Tom, 3 Dec: "Cash price — take the GST off this invoice". Cash only. The server works
+      // out the GST and the cash figure itself and refuses an amount that is not its own.
+      cashPrice: z.boolean().default(false),
     })
     .safeParse(raw);
   if (!p.success) return { ok: false, message: "Check the amount and date and try again." };
-  const result = await call(
-    "invoice_record_payment",
-    {
-      p_invoice_id: p.data.invoiceId,
-      p_method: p.data.method,
-      p_amount_cents: p.data.amountCents,
-      p_reference: p.data.reference,
-      p_received_on: p.data.receivedOn ?? null,
-    },
-    { estimateId: p.data.estimateId, invoiceId: p.data.invoiceId },
-    p.data.notify ? "Payment recorded — receipt on its way." : "Payment recorded. Nothing was sent to the customer.",
-  );
+  const okWording = p.data.notify ? "Payment recorded — receipt on its way." : "Payment recorded. Nothing was sent to the customer.";
+  const paths = { estimateId: p.data.estimateId, invoiceId: p.data.invoiceId };
+  let result: InvoicingResult;
+  if (p.data.method === "cash" && p.data.cashPrice) {
+    // ONE transaction (20270326): the GST credit note and the cash payment, or neither.
+    result = await call(
+      "invoice_record_cash_payment",
+      {
+        p_invoice_id: p.data.invoiceId,
+        p_amount_cents: p.data.amountCents,
+        p_reference: p.data.reference,
+        p_received_on: p.data.receivedOn ?? null,
+        p_remove_gst: true,
+      },
+      paths,
+      `Cash recorded at the cash price — the GST was taken off the invoice. ${okWording}`,
+    );
+    // A refusal after the draft was issued is RAISED so the issue rolls back with it.
+    if (!result.ok && result.message.includes("cash_price_refused")) result = { ok: false, message: WORDING.cash_price_amount };
+  } else {
+    result = await call(
+      "invoice_record_payment",
+      {
+        p_invoice_id: p.data.invoiceId,
+        p_method: p.data.method,
+        p_amount_cents: p.data.amountCents,
+        p_reference: p.data.reference,
+        p_received_on: p.data.receivedOn ?? null,
+      },
+      paths,
+      okWording,
+    );
+  }
   if (result.ok) {
     const notify = p.data.notify;
     // Receipt PDF + email ride behind the response (§6.7) — recording a
@@ -419,6 +447,22 @@ export async function voidInvoiceAction(raw: unknown): Promise<InvoicingResult> 
     { p_invoice_id: p.data.invoiceId, p_reason: p.data.reason },
     { estimateId: p.data.estimateId, invoiceId: p.data.invoiceId },
     "Voided — the number is burnt, not reused.",
+  );
+}
+
+/**
+ * Write off the unpaid balance of one invoice (Tom, 3 Dec). The amount is the
+ * server's — what the invoice still owes under its row lock — never the page's.
+ * Money already received on it stays paid. There is no undo.
+ */
+export async function writeOffInvoiceAction(raw: unknown): Promise<InvoicingResult> {
+  const p = invoiceRef.extend({ reason: z.string().trim().min(3).max(400) }).safeParse(raw);
+  if (!p.success) return { ok: false, message: "Say why it is being written off — a few words at least." };
+  return call(
+    "invoice_write_off",
+    { p_invoice_id: p.data.invoiceId, p_reason: p.data.reason },
+    { estimateId: p.data.estimateId, invoiceId: p.data.invoiceId },
+    "Written off — the unpaid balance is no longer owed.",
   );
 }
 

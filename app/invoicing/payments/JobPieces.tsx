@@ -1,7 +1,7 @@
 import { LANES } from "@/lib/workorder/stages";
 import type { JobMoneyRow, SlotKey } from "@/lib/invoicing/jobMoney";
 import {
-  PAST_END_TITLE, SLOT_LETTER, SLOT_NAME, STAGE_NAME, actionSpec, lastMessagedText, money, oweOf, pastEndText, pillOf, plural, railLabel, startText, stillToInvoicePill,
+  PAST_END_TITLE, SLOT_LETTER, SLOT_NAME, STAGE_NAME, actionSpec, lastMessagedText, money, oweOf, pastEndText, pillOf, plural, railLabel, settledPills, startText, stillToInvoicePill,
   type PillView,
 } from "./labels";
 import { AdjustButton, DepositAdjust, OpenJobLink, RowActions } from "./ActionsClient";
@@ -46,7 +46,8 @@ function Pill({ p, estimateId }: { p: PillView; estimateId: string }) {
 export function Pills({ row }: { row: JobMoneyRow }) {
   const pills = SLOTS.map((k) => pillOf(row, k)).filter((p): p is PillView => p !== null);
   const extra = stillToInvoicePill(row);
-  return <div className="pills">{pills.map((p, i) => <Pill key={i} p={p} estimateId={row.estimateId} />)}{extra ? <Pill p={extra} estimateId={row.estimateId} /> : null}</div>;
+  return <div className="pills">{pills.map((p, i) => <Pill key={i} p={p} estimateId={row.estimateId} />)}{extra ? <Pill p={extra} estimateId={row.estimateId} /> : null}
+    {settledPills(row).map((p) => <Pill key={p.before} p={p} estimateId={row.estimateId} />)}</div>;
 }
 
 /** The context line: start timing, opens, last messaged (§4.4), booking. */

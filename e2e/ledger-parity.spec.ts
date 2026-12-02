@@ -48,9 +48,10 @@ const EXPECTED = {
   accepted_total_cents: ACCEPTED,
   variations_cents: 30_000,          // +50,000 approved, −20,000 credit
   adjusted_contract_cents: 1_030_000,
-  invoiced_cents: 735_000,           // 760,000 issued+ … − 25,000 credit note
-  paid_cents: 80_000,                // succeeded only
-  balance_cents: 950_000,            // adjusted − paid
+  invoiced_cents: 735_000,           // 760,000 issued+ … − 25,000 CORRECTION credit note (the cash-price one is not netted)
+  paid_cents: 90_000,                // succeeded only: 80,000 + 10,000 on the written-off invoice
+  // adjusted − paid − cash-price credit (5,000) − written off (40,000 invoice less the 10,000 received on it)
+  balance_cents: 905_000,            // 20270325 + 20270326
 };
 
 let fixture: LoopFixture | null = null;
@@ -117,6 +118,8 @@ test.describe("the TS ledger and the SQL ledger agree", () => {
     if (iErr) throw new Error(`invoices: ${iErr.message}`);
     invoiceIds = (made as { id: string }[]).map((r) => r.id);
     const issued = (made as { id: string; status: string }[]).find((r) => r.status === "issued")!;
+    const paidInv = (made as { id: string; status: string }[]).find((r) => r.status === "paid")!;
+    const writtenOff = (made as { id: string; status: string }[]).find((r) => r.status === "written_off")!;
 
     const { error: cErr } = await db!.from("credit_notes").insert({
       invoice_id: issued.id, reason: "E2E ledger parity",
@@ -124,6 +127,11 @@ test.describe("the TS ledger and the SQL ledger agree", () => {
       gst_cents: Math.round(25_000 / 11), total_inc_cents: 25_000,
     });
     if (cErr) throw new Error(`credit note: ${cErr.message}`);
+    // 20270326: a cash-price credit (GST only) comes off the BALANCE and is not netted from invoiced.
+    const { error: cashErr } = await db!.from("credit_notes").insert({
+      invoice_id: paidInv.id, reason: "cash_price", subtotal_ex_cents: 0, gst_cents: 5_000, total_inc_cents: 5_000,
+    });
+    if (cashErr) throw new Error(`cash-price credit note: ${cashErr.message}`);
 
     // ---- payments: succeeded only.
     const pay = (status: string, amount: number) => ({
@@ -132,6 +140,8 @@ test.describe("the TS ledger and the SQL ledger agree", () => {
     const { error: pErr } = await db!.from("payments").insert([
       pay("succeeded", 80_000), pay("failed", 500_000),
       pay("pending", 400_000), pay("refunded", 300_000),
+      // 20270325: money received on a written-off invoice stays paid; only the rest (30,000) is given up.
+      { ...pay("succeeded", 10_000), invoice_id: writtenOff.id },
     ]);
     if (pErr) throw new Error(`payments: ${pErr.message}`);
   });
@@ -159,21 +169,22 @@ test.describe("the TS ledger and the SQL ledger agree", () => {
       db!.from("estimates").select("accepted_total_cents, total_cents").eq("id", fixture!.estimateId).single(),
       db!.from("wo_variations").select("status, price_cents, credit").eq("work_order_id", fixture!.workOrderId),
       db!.from("invoices").select("id, status, total_inc_cents").eq("estimate_id", fixture!.estimateId),
-      db!.from("payments").select("status, amount_cents").in("invoice_id", invoiceIds),
+      db!.from("payments").select("invoice_id, status, amount_cents").in("invoice_id", invoiceIds),
     ]);
     const { data: creds } = await db!.from("credit_notes")
-      .select("total_inc_cents").in("invoice_id", invoiceIds);
+      .select("invoice_id, reason, total_inc_cents").in("invoice_id", invoiceIds);
 
     const input: LedgerInput = {
       acceptedTotalCents: (est as { accepted_total_cents: number | null; total_cents: number | null })
         .accepted_total_cents ?? (est as { total_cents: number }).total_cents ?? 0,
       variations: ((vars ?? []) as { status: string; price_cents: number | null; credit: boolean }[])
         .map((r) => ({ status: r.status, priceCents: r.price_cents, credit: r.credit })),
-      invoices: ((invs ?? []) as { status: string; total_inc_cents: number }[])
-        .map((r) => ({ status: r.status as never, totalIncCents: r.total_inc_cents })),
-      creditNoteTotalsIncCents: ((creds ?? []) as { total_inc_cents: number }[]).map((r) => r.total_inc_cents),
-      payments: ((pays ?? []) as { status: string; amount_cents: number }[])
-        .map((r) => ({ status: r.status as never, amountCents: r.amount_cents })),
+      invoices: ((invs ?? []) as { id: string; status: string; total_inc_cents: number }[])
+        .map((r) => ({ id: r.id, status: r.status as never, totalIncCents: r.total_inc_cents })),
+      creditNotes: ((creds ?? []) as { invoice_id: string; reason: string; total_inc_cents: number }[])
+        .map((r) => ({ invoiceId: r.invoice_id, reason: r.reason, totalIncCents: r.total_inc_cents })),
+      payments: ((pays ?? []) as { invoice_id: string; status: string; amount_cents: number }[])
+        .map((r) => ({ invoiceId: r.invoice_id, status: r.status as never, amountCents: r.amount_cents })),
     };
     const ts = ledger(input);
 

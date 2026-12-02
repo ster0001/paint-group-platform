@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { pctOfContract, type JobMoneyPage, type JobMoneyRow, type ContractorRow } from "@/lib/invoicing/jobMoney";
 import type { MatRow } from "@/lib/invoicing/materials";
-import { invoiceBalanceCents, invoiceIsOverdue, invoicePaidCents, melbourneToday, daysBetween } from "@/lib/invoicing/derive";
+import { invoiceBalanceCents, invoiceIsOverdue, invoicePaidCents, invoiceWrittenOffCents, melbourneToday, daysBetween } from "@/lib/invoicing/derive";
 import { jobProfit, type JobProfit } from "@/lib/invoicing/jobProfit";
 import { finalDraftIsStale } from "@/lib/invoicing/ledger";
 import { contractorVariationsCents } from "@/lib/workorder/contractorPay";
@@ -30,8 +30,13 @@ export type PanelInvoice = {
   balanceCents: number;
   dueOn: string | null;
   issuedOn: string | null;
-  /** over · need · sent · draft · paid · void — the card's colour, decided here. */
-  state: "over" | "need" | "sent" | "draft" | "paid" | "void";
+  /** over · need · sent · draft · paid · void · woff (unpaid balance written off) — the card's colour, decided here. */
+  state: "over" | "need" | "sent" | "draft" | "paid" | "void" | "woff";
+  /** What was given up when the invoice was written off, and why; 0 / null otherwise. */
+  writtenOffCents: number;
+  writtenOffReason: string | null;
+  /** The cash price adjustment on it — GST taken off for cash; 0 when none. */
+  creditCents: number;
   overdueDays: number | null;
   pctOfContract: number | null;
   views: number;
@@ -118,13 +123,14 @@ export async function loadJobPanel(supabase: SupabaseClient, page: JobMoneyPage,
   }
 
   const invoices: PanelInvoice[] = job.invoices.map((inv) => {
-    const d = toDerive([inv])[0];
+    const d = toDerive([inv], job.creditNotes)[0];
     const balance = invoiceBalanceCents(d, derivePays);
     const over = invoiceIsOverdue(d, derivePays, now);
     const isDeposit = depositIds.has(inv.id);
     const pays = job.payments.filter((p) => p.invoice_id === inv.id);
     const state: PanelInvoice["state"] =
-      inv.status === "void" || inv.status === "written_off" ? "void"
+      inv.status === "void" ? "void"
+      : inv.status === "written_off" ? "woff"
       : balance <= 0 ? "paid"
       : over ? "over"
       : isDeposit && row.slots.deposit.tone === "need" ? "need"
@@ -134,6 +140,7 @@ export async function loadJobPanel(supabase: SupabaseClient, page: JobMoneyPage,
       paidCents: invoicePaidCents(d, derivePays), balanceCents: Math.max(0, balance), dueOn: inv.due_on, issuedOn: inv.issued_on, state,
       overdueDays: over && inv.due_on ? daysBetween(inv.due_on, today) : null,
       pctOfContract: pctOfContract(inv.total_inc_cents, row.contractCents),
+      writtenOffCents: invoiceWrittenOffCents(d, derivePays), writtenOffReason: inv.written_off_reason || null, creditCents: d.creditCents ?? 0,
       views: viewsById.get(inv.id) ?? 0, voidedReason: inv.voided_reason || null, chaseHold: inv.chase_hold_reason ?? null,
       cashNotSent: inv.status === "paid" && !sentIds.has(inv.id) && pays.some((p) => p.method === "cash" && p.status === "succeeded"),
       isDeposit,
@@ -150,6 +157,8 @@ export async function loadJobPanel(supabase: SupabaseClient, page: JobMoneyPage,
     : { projected: [], missingRate: [], workingDays: 0 };
   const profit = jobProfit({
     contractIncCents: row.contractCents,
+    // What was given up comes off the job's value; a cash price took only GST off (jobProfit.ts).
+    writtenOffCents: row.writtenOffCents, cashPriceCreditCents: row.cashPriceCreditCents, cashPriceReceivedCents: row.cashPriceReceivedCents,
     offerCents: Number(job.wo?.contractor_payment ?? 0) || 0,
     contractorVariationCents: contractorVariationsCents(job.variations),
     costs: costs.jobCosts.map((c) => ({

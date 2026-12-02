@@ -43,7 +43,8 @@ function words(e: ActivityEvent): Pick<ActivityLine, "title" | "tone" | "amountC
     case "sent": return { title: "Invoice sent", tone: "send", amountCents: null, detail: null };
     case "viewed": return { title: "Invoice viewed by customer", tone: "send", amountCents: null, detail: null };
     case "voided": return { title: "Invoice voided", tone: "stop", amountCents: null, detail: reason };
-    case "written_off": return { title: "Invoice written off", tone: "stop", amountCents: null, detail: reason };
+    case "written_off": return { title: "Unpaid balance written off", tone: "stop", amountCents: cents(m.amount_cents), detail: reason };
+    case "cash_price_adjustment": return { title: "Cash price — GST taken off the invoice", tone: "pay", amountCents: cents(m.amount_cents), detail: null };
     case "reminders_paused": return { title: "Reminders paused", tone: "draft", amountCents: null, detail: reason };
     case "reminders_resumed": return { title: "Reminders resumed", tone: "send", amountCents: null, detail: null };
     case "nudge_sent": return { title: "Payment message sent", tone: "send", amountCents: null, detail: null };

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { centsAsInput, depositPreview, parseDollarsToCents } from "@/lib/invoicing/jobMoney";
 import { gstFromIncCents } from "@/lib/invoicing/gst";
+import { cashPrice } from "@/lib/invoicing/cashPrice";
 import {
   approveCiQuickAction, approveMaterialsAction, confirmMaterialsAction, createDepositAction, deleteMaterialAction, invoiceInFullAction,
   materialDocAction, notForJobAction, payCiQuickAction, paySupplierAction, paymentMessageDraftAction, quickPayAction, recordPaymentAction,
@@ -46,7 +47,7 @@ export type ActionSpec = {
   messageInvoiceId: string | null;
 };
 
-export type PaymentsUiSettings = { depositOptionsPct: number[]; notifyPaymentDefault: boolean; today: string };
+export type PaymentsUiSettings = { depositOptionsPct: number[]; notifyPaymentDefault: boolean; today: string; /** The cash price preview's GST rate (default 10). */ gstRatePct?: number };
 
 /** A job the picker offers (Other job, Pick a job, Snap a receipt). */
 export type PickJob = { estimateId: string; workOrderId: string; address: string; customer: string | null; laneName: string; priceLabel: string };
@@ -352,8 +353,14 @@ function PaySheet({ spec, invoiceId, onClose, onDone }: { spec: ActionSpec; invo
   const [date, setDate] = useState(ui.settings.today);
   const [method, setMethod] = useState<Method>("bank_transfer");
   const [notify, setNotify] = useState(ui.settings.notifyPaymentDefault);
+  // Tom, 3 Dec: cash is taken at the cash price — the GST comes off the invoice. On by default for cash.
+  const [gstOff, setGstOff] = useState(true);
   const [err, setErr] = useState("");
   if (!target) return null;
+  // A preview: the server works both figures out again and refuses any other amount.
+  const cash = cashPrice(target.balanceCents, ui.settings.gstRatePct ?? 10);
+  const cashOn = method === "cash" && gstOff && cash.gstOffCents > 0;
+  const shownAmount = cashOn ? centsAsInput(cash.cashCents) : amount;
 
   const pick = (id: string) => {
     setForId(id);
@@ -361,20 +368,21 @@ function PaySheet({ spec, invoiceId, onClose, onDone }: { spec: ActionSpec; invo
     if (t) setAmount(centsAsInput(t.balanceCents));
   };
   const save = () => {
-    const cents = parseDollarsToCents(amount);
+    const cents = cashOn ? cash.cashCents : parseDollarsToCents(amount);
     if (!cents) { setErr("Enter the amount received."); return; }
     if (cents > target.balanceCents) { setErr(`That is more than the ${fmt2(target.balanceCents)} owing on this invoice.`); return; }
     setErr("");
     const sendsEmail = method !== "cash" || notify;
     void (async () => {
       const r = await recordPaymentAction({
-        invoiceId: target.invoiceId, estimateId: spec.estimateId, method, amountCents: cents, receivedOn: date, notify: sendsEmail,
+        invoiceId: target.invoiceId, estimateId: spec.estimateId, method, amountCents: cents, receivedOn: date, notify: sendsEmail, cashPrice: cashOn,
       });
       if (!r.ok) { setErr(r.message ?? "That didn't save."); return; }
       onClose();
       let m = `Recorded ${fmt2(cents)} from ${spec.first}, ${METHOD_WORD[method]}.`;
       if (method === "cash") m += (target.draft && cents >= target.balanceCents ? " Invoice not sent." : "") + (notify ? ` Confirmation emailed to ${spec.first}.` : " No email sent.");
-      if (cents < target.balanceCents) m += " Part paid — the rest is still owing.";
+      if (cashOn) m += ` Cash price: ${fmt2(cash.gstOffCents)} GST taken off, the invoice is paid in full.`;
+      else if (cents < target.balanceCents) m += " Part paid — the rest is still owing.";
       onDone(r, m);
     })();
   };
@@ -389,7 +397,7 @@ function PaySheet({ spec, invoiceId, onClose, onDone }: { spec: ActionSpec; invo
             {spec.payable.map((t) => <option key={t.invoiceId} value={t.invoiceId}>{t.label}</option>)}
           </select></div>
         <div className="two">
-          <div className="field"><label htmlFor="pAmt">Amount received</label><input id="pAmt" className="money" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} /></div>
+          <div className="field"><label htmlFor="pAmt">Amount received</label><input id="pAmt" className="money" inputMode="decimal" value={shownAmount} readOnly={cashOn} onChange={(e) => setAmount(e.target.value)} /></div>
           <div className="field"><label htmlFor="pDate">Date received</label><input id="pDate" type="date" value={date} max={ui.settings.today} onChange={(e) => setDate(e.target.value)} /></div>
         </div>
         <div className="field"><label>How was it paid?</label>
@@ -402,6 +410,13 @@ function PaySheet({ spec, invoiceId, onClose, onDone }: { spec: ActionSpec; invo
           <p>{target.draft
             ? <><b>Cash.</b> The invoice will <b>not be sent</b> to {spec.first}. The payment is still recorded against the job.</>
             : <><b>Cash.</b> This invoice has already gone to {spec.first}. Nothing else is sent unless the switch below is on.</>}</p>
+          {cash.gstOffCents > 0 ? (
+            <div className="tog" data-testid="cash-price-tick"><span>Cash price — take the GST off this invoice
+              <small data-testid="cash-price-line">{cashOn
+                ? `Owing ${fmt2(cash.balanceCents)}, less GST ${fmt2(cash.gstOffCents)}: ${fmt2(cash.cashCents)} in cash settles it. The invoice is not changed; the GST taken off is recorded beside it.`
+                : "Off: the cash is recorded against the full amount, GST included."}</small></span>
+              <button type="button" className="switch" role="switch" aria-checked={gstOff} aria-label="Cash price — take the GST off this invoice" onClick={() => setGstOff((v) => !v)} /></div>
+          ) : null}
           <div className="tog"><span>Send notification of payment<small>Emails the customer to confirm we received their cash</small></span>
             <button type="button" className="switch" role="switch" aria-checked={notify} aria-label="Send notification of payment" onClick={() => setNotify((n) => !n)} /></div>
         </div>

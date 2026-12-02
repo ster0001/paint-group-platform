@@ -2,7 +2,7 @@
 feature: invoicing
 role: staff
 title: Payments — collect from customers, pay contractors and suppliers, and see each job's profit
-summary: The one Payments page (Payments in the sidebar): the headline and four blocks, chasing customers by job, one-press Paid with Undo, cash, sending with a due date, the deposit size, messages, the job panel with Money in and Money out and profit, contractor invoices (approve, pay with a reference, Green fast terms and holds, RCTIs, expenses and ask-first requests), supplier invoices (confirm, record as any cost, no job yet), Activity, card payments, what the customer sees when they press Pay, and when an invoice turns overdue.
+summary: The one Payments page (Payments in the sidebar): the headline and four blocks, chasing customers by job, one-press Paid with Undo, cash and the cash price (GST taken off), the Cash payments (GST exclusive) list, writing off an unpaid balance, sending with a due date, the deposit size, messages, the job panel with Money in and Money out and profit, contractor invoices (approve, pay with a reference, Green fast terms and holds, RCTIs, expenses and ask-first requests), supplier invoices (confirm, record as any cost, no job yet), Activity, card payments, what the customer sees when they press Pay, and when an invoice turns overdue.
 verified_at_commit: 61a5b3a953
 ---
 
@@ -36,6 +36,7 @@ verified_at_commit: 61a5b3a953
 - **Record a payment** opens the payment sheet: Bank, Cash or Other, the amount, and the date it arrived (never in the future).
   - **Cash** against an invoice you have not sent: the invoice is not sent to the customer; the payment is still recorded against the job.
   - **Send notification of payment**: on means the customer gets an email confirming the cash; off means nothing is sent.
+  - **Cash price — take the GST off this invoice** (since 3 Dec 2026): on whenever you pick Cash. See *Cash at the cash price* below.
 - **Send** (a draft) asks for the **Invoice date** and the **Due date** first. The invoice date is today unless you change it; it can be any earlier day (work billed after the fact) but never a later one. The due date can be any day, including one already past — the invoice is then overdue from midday the day after it. A deposit due on or after the start date is flagged. Both can be changed any time before sending.
 - **Adjust** (a deposit) offers 10%, 20%, 30%, 50% or a dollar amount, and shows what that leaves for later.
 - **Message** opens the customer's chat in the bottom-left corner with a message already written for you: a deposit reminder, a friendly reminder, an overdue note or a thank-you, with the pay link. Edit it if you like. Nothing goes until you press **Send**: the customer gets the whole message by email and a text with a link to the chat. The job then says "messaged today".
@@ -48,7 +49,7 @@ At the top: the stage, the payment rail, and **Job total · Paid · Still owing*
 ### Money in
 Every invoice is a card with its payments listed under it. Once sent, the card shows **Invoice date** and **Due** under the invoice number; a paid card keeps both.
 - **A draft**: change its **Due date**, **Check invoice**, **Delete draft**, **Already paid**, or **Send**. A deposit draft has the size buttons on the card.
-- **A sent invoice**: **Change amount** (a deposit), **Cancel, invoice in full** (a deposit or progress claim with nothing paid on it), **Pause reminders** / **Resume reminders**, **Void**, **Open invoice**, **Record a payment**, **One-click paid**.
+- **A sent invoice**: **Change amount** (a deposit), **Cancel, invoice in full** (a deposit or progress claim with nothing paid on it), **Pause reminders** / **Resume reminders**, **Void**, **Write off**, **Open invoice**, **Record a payment**, **One-click paid**.
 - **Cancel, invoice in full**: the job is finished and the deposit was never paid, so you want one invoice for the whole job. Press it on the unpaid deposit and confirm: the deposit (and any unpaid progress claim) is cancelled with its number burnt, and one final invoice for the whole job is drafted beside it. Check the draft and press **Send** as usual. The customer's old link says that invoice has been cancelled. It refuses if any money has already been paid on the deposit; the ordinary final already takes that money off.
 - **This draft was worked out before an earlier invoice was issued… Redraft**: a final drafted while the deposit was still a draft charges the whole contract. Press **Redraft** and it is worked out again from what is left to invoice. New finals now redraft themselves when an earlier invoice is issued.
 - **No $0 finals, no leftover deposits.** When a job is signed off with nothing left to invoice, no final is drafted. When a final is first drafted at sign-off, a deposit that was never sent is removed: the final already asks for that money. Redrafting a final never removes a deposit.
@@ -92,8 +93,46 @@ Under the invoices:
 - **No job yet**: materials recorded (mostly from the Airtable sync) that sit on no job, so no job's profit counts them. Press **Assign to a job**. Home's **Materials to match** tile counts these and opens this list.
 - **Snap a receipt** picks a job and opens Add a cost for the photo.
 
+## Cash at the cash price (3 Dec 2026)
+When a customer pays an invoice in cash, the GST comes off it.
+1. Press **Record a payment** on the invoice and choose **Cash**.
+2. **Cash price — take the GST off this invoice** is already on. The line under it shows the sum: what the invoice owes, less the GST, and the cash that settles it — for example *Owing $5,500.00, less GST $500.00: $5,000.00 in cash settles it*. The amount box shows that cash figure and cannot be typed over.
+3. Press **Record payment**. The invoice now reads **Paid in full**.
+
+What is recorded, all at once:
+- **The invoice is not changed.** Its subtotal, GST and total stay exactly as issued.
+- **A cash price adjustment** for the GST taken off is recorded beside the invoice, dated, with who did it. The invoice shows it as its own line (*Cash price adjustment — GST taken off −$500.00*) above **Received** and **Balance due — paid in full $0.00**. The job panel shows *Cash price adjustment −$500.00 (GST taken off)* under Job total · Paid · Still owing.
+- **The cash payment** for the amount handed over.
+- The GST taken off never comes back as "still to invoice" and is never chased. The job's profit, which is worked out excluding GST, does not change: only GST was taken off.
+
+Things to know:
+- The cash price settles **everything the invoice still owes**. An invoice part paid by bank can be finished in cash at the cash price (the GST comes off what was left). For a part payment in cash, switch **Cash price** off: the cash is then recorded against the full amount, GST included.
+- Switch it off as well whenever the customer is paying the full GST-inclusive amount in cash.
+- The figures are worked out by the system when you press the button. If the invoice changed while the sheet was open you are told the amount is not right — reload and try again; nothing was recorded.
+- **Undo** on that payment (a few minutes, before the receipt has gone) takes the adjustment away with it.
+
+How cash sales are reported for GST is a matter for your accountant; the system records exactly what was invoiced, what was taken off and what was received.
+
+## Writing off an unpaid balance (3 Dec 2026)
+Use this when money on an invoice is never going to arrive.
+1. Open the job panel (or the invoice) and press **Write off** on the sent invoice (**Write off…** on the invoice page, beside **Void…**).
+2. Type the reason — a few words at least. It is kept with the invoice.
+3. Confirm. The box states the amount: what that invoice still owes.
+
+What happens:
+- Only the **unpaid balance of that one invoice** is written off. Money already received on it stays as paid.
+- The invoice card reads **Written off** with the amount and your reason. The job panel shows **Written off $amount** under Job total · Paid · Still owing, and the job's row carries a *Written off* pill.
+- The amount is no longer owed, is not chased, and does not come back as "still to invoice". When nothing else is owing the job reads **Paid in full** and leaves To chase.
+- It comes off the job's profit: the job value excluding GST drops by the written-off amount less its GST.
+- The customer's link to that invoice says it has been cancelled and is no longer payable.
+- **There is no undo.** A write-off cannot be reversed from the page. If it was a mistake, raise a new invoice for the amount (**Request a payment** on the job).
+
+**Void** is different: it cancels an invoice that should not have been sent, and the amount goes back to being uninvoiced so it can be billed again. **Write off** keeps the invoice and gives the money up.
+
 ## Activity
-The newest invoice events: drafted, sent, viewed, paid, undone, voided, reminders paused and resumed, messages sent. Every "viewed by customer" for one invoice is a single line with how many times and over which days.
+At the top, **Cash payments (GST exclusive)**: every cash payment in the financial year (1 July to 30 June, by the day the cash was received) — the date, the job, the customer, the invoice number, the cash received, and the GST taken off that invoice (or *No GST taken off* for cash taken with the cash price switched off). The last row is the year's total of both. Press another year at the top right to see it. The list shows the newest 100; **Show them all** lists the rest. The totals are always the whole year's.
+
+Under it, **Invoice activity**: the newest invoice events — drafted, sent, viewed, paid, undone, voided, written off, cash price adjustments, reminders paused and resumed, messages sent. Every "viewed by customer" for one invoice is a single line with how many times and over which days.
 
 ## Card payments — the one button in Settings
 Open **Settings → Money → Invoicing** and find **Card payments (Stripe)**. The line under the heading says whether card payments are **on** or **off**, and the button beside it does the one thing:
@@ -114,6 +153,8 @@ A deposit invoice lists every line item from the accepted estimate under **Contr
 - **Green** — paid.
 - **Grey** — a draft, not sent yet.
 - **Paid in cash, not sent** — the cash cleared an invoice the customer never received; it stays as our record of the sale.
+- **Written off** (a tag on an invoice, a pill on the job) — the unpaid balance of that invoice was given up; it is not owed.
+- **Cash price, GST taken off** (a pill on the job) — an invoice was paid in cash at the cash price.
 
 ## Chasing without leaving the page (3 Dec 2026)
 - **Phone and email.** The job panel shows the customer's phone and email under the address, and the invoice shows them under **Billed to**. Tap the phone to call, the email to write.
@@ -146,6 +187,10 @@ Check the job is finished, then create and send the final invoice. The flag clea
 - **A red box saying the payments could not be loaded.** Something failed to read; the page is not empty. Reload; if it stays, the error has already been reported.
 - **"Nothing is left to invoice for the contractor on this job."** Earlier contractor invoices already cover the agreed pay. Check the offer and variations on the work order.
 - **"Check the amount and try again."** The amount is more than the balance plus 5 per cent, or zero. Check what was received.
+- **"The cash price for this invoice is not that amount."** The invoice changed after the sheet opened (another payment landed, say). Reload the page and record it again; nothing was saved.
+- **"This invoice was finished at the cash price — undo the cash payment first."** You pressed Undo on an earlier payment of an invoice that was later settled in cash. Undo the cash payment first.
+- **"Cash price adjustments could not be loaded."** The page could not read them, so invoices paid in cash show GST still owing. Reload; do not chase anyone from the page until it clears.
+- **Wrote off the wrong invoice.** There is no undo. Raise a new invoice for the amount with **Request a payment**, and tell the owner.
 - **Pressed ✓ Paid by mistake.** Press **Undo** on the bar at the bottom straight away — it stays for a few seconds, and the receipt or remittance only goes once it has gone. After that, ask the owner to reverse the payment.
 
 ## Related
