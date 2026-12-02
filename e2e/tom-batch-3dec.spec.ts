@@ -66,7 +66,7 @@ test.describe("CRM follow-ups: one date, quick ×, lost clears them (Tom, 3 Dec)
     await expect(page.getByTestId("status-discussions")).toContainText(note, { timeout: 30_000 });
 
     // 5 · set the date, then the × on the flag removes it
-    await page.locator(".panel").getByRole("button", { name: "Tomorrow" }).first().click();
+    await page.getByTestId("followup-tomorrow").click();
     await expect(page.getByTestId("flag-followup")).toBeVisible({ timeout: 30_000 });
     await page.getByTestId("flag-followup").getByTestId("clear-reminder-x").click();
     await expect(page.getByTestId("flag-followup")).toHaveCount(0, { timeout: 30_000 });

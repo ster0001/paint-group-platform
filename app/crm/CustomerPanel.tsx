@@ -82,7 +82,7 @@ export default function CustomerPanel({ accountId, temperature, followupDueAt, f
 
       <p className="plabel" style={{ marginTop: 16 }}>Follow-up date</p>
       <div className="chips">
-        <button className="chip" disabled={busy} onClick={() => run(() => setFollowupOn(accountId, localDay(1), reason))}>Tomorrow</button>
+        <button className="chip" disabled={busy} onClick={() => run(() => setFollowupOn(accountId, localDay(1), reason))} data-testid="followup-tomorrow">Tomorrow</button>
         <button className="chip" disabled={busy} onClick={() => run(() => setFollowupOn(accountId, localDay(3), reason))}>3 days</button>
         <button className="chip" disabled={busy} onClick={() => run(() => setFollowupOn(accountId, localDay(7), reason))}>Next week</button>
         <DateField value={pickFollow} min={localDay(0)} onChange={setPickFollow} ariaLabel="Follow-up date" testId="followup-date" />

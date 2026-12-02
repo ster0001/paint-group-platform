@@ -59,7 +59,7 @@ async function seedAsk(accountId: string, title: string): Promise<string> {
 
 /** What send_estimate leaves behind: status, sent_at, and the 'sent' event. */
 async function markSent(estimateId: string): Promise<void> {
-  const up = await db!.from("estimates").update({ status: "sent", sent_at: new Date().toISOString() }).eq("id", estimateId);
+  const up = await db!.from("estimates").update({ status: "sent", level_of_finish: 3, sent_at: new Date().toISOString() }).eq("id", estimateId);
   if (up.error) throw new Error(`mark sent: ${up.error.message}`);
   const ev = await db!.from("estimate_events").insert({ estimate_id: estimateId, type: "sent", payload: { by: null } });
   if (ev.error) throw new Error(`sent event: ${ev.error.message}`);
