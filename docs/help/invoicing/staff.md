@@ -115,6 +115,12 @@ A deposit invoice lists every line item from the accepted estimate under **Contr
 - **Grey** — a draft, not sent yet.
 - **Paid in cash, not sent** — the cash cleared an invoice the customer never received; it stays as our record of the sale.
 
+## Chasing without leaving the page (3 Dec 2026)
+- **Phone and email.** The job panel shows the customer's phone and email under the address, and the invoice shows them under **Billed to**. Tap the phone to call, the email to write.
+- **A paid invoice says so.** Open an invoice that has money against it: under its total you see **Received** and **Balance due**; when nothing is left it reads **Balance due — paid in full $0.00**.
+- **"Paid to date".** A job whose invoices so far are all paid, with part of the contract not yet invoiced, reads **Paid to date · $X still to invoice** on its card (it used to read "Nothing due yet").
+- **GST-free purchase.** When you add or edit a cost, tick **This is a GST-free purchase** and the GST is set to $0, so the whole amount counts as cost. Untick it and the GST goes back to one eleventh of the total.
+
 ## If something goes wrong
 - **A red box saying the payments could not be loaded.** Something failed to read; the page is not empty. Reload; if it stays, the error has already been reported.
 - **"Nothing is left to invoice for the contractor on this job."** Earlier contractor invoices already cover the agreed pay. Check the offer and variations on the work order.
