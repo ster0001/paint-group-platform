@@ -41,6 +41,8 @@ export type SheetDoc = {
   lines: SheetLine[];
   payments: SheetPayment[];
   paid_cents: number;
+  /** The cash price adjustment on this invoice (20270326) — what was taken off for paying in cash. Absent = none. */
+  credit_cents?: number;
   adjusted_contract_cents: number | null;
   previously_invoiced_cents: number | null;
   previous_numbers: string | null;
@@ -87,7 +89,8 @@ export default function InvoiceSheet({
   /** An extra status line (e.g. the revision preview's live-figures note). */
   extraNote?: ReactNode;
 }) {
-  const balance = doc.total_inc_cents - doc.paid_cents;
+  const credit = Number(doc.credit_cents ?? 0);
+  const balance = doc.total_inc_cents - credit - doc.paid_cents;
   const open = ["issued", "sent", "viewed", "partially_paid"].includes(doc.status);
   const isFinal = doc.kind === "final";
   const contractLines = doc.lines.filter((l) => l.source === "estimate_snapshot");
@@ -209,11 +212,14 @@ export default function InvoiceSheet({
           <div className="trow"><span>Subtotal (ex GST)</span><b>{money(doc.subtotal_ex_cents)}</b></div>
           <div className="trow"><span>GST</span><b data-testid="gst-amount">{money(doc.gst_cents)}</b></div>
           <div className="trow big"><span>Total (inc GST)</span><b data-testid="total-inc">{money(doc.total_inc_cents)}</b></div>
+          {credit > 0 && (
+            <div className="trow received" data-testid="cash-price-adjustment"><span>Cash price adjustment</span><b>−{money(credit)}</b></div>
+          )}
           {doc.paid_cents > 0 && (
-            <>
-              <div className="trow received"><span>Received</span><b>−{money(doc.paid_cents)}</b></div>
-              <div className="trow big due"><span>Balance due</span><b>{money(Math.max(balance, 0))}</b></div>
-            </>
+            <div className="trow received"><span>Received</span><b>−{money(doc.paid_cents)}</b></div>
+          )}
+          {(doc.paid_cents > 0 || credit > 0) && (
+            <div className="trow big due" data-testid="balance-due"><span>Balance due</span><b>{money(Math.max(balance, 0))}</b></div>
           )}
           {/* Deposit / progress invoices show what the job still owes AFTER
               this one (Tom, 1 Sep) — the customer sees the whole picture on

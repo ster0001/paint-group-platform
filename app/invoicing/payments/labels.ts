@@ -104,6 +104,14 @@ export function stillToInvoicePill(r: JobMoneyRow): PillView | null {
   return { state: closed ? "uninv" : "later", before: closed ? "Not invoiced" : "Still to invoice", amount: money(r.uninvoicedCents), after: "", editable: false };
 }
 
+/** The pills for money settled without payment: a write-off (20270325) and the cash price adjustment (20270326). */
+export function settledPills(r: JobMoneyRow): PillView[] {
+  const out: PillView[] = [];
+  if (r.writtenOffCents > 0) out.push({ state: "later", before: "Written off", amount: money(r.writtenOffCents), after: "", editable: false });
+  if (r.cashPriceCreditCents > 0) out.push({ state: "later", before: "Cash price, GST taken off", amount: money(r.cashPriceCreditCents), after: "", editable: false });
+  return out;
+}
+
 /** What a board card says under its lights. */
 export function whatText(r: JobMoneyRow): string {
   if (r.section === "paid_in_full") return "Paid in full";

@@ -45,6 +45,8 @@ export type PaymentsSettings = {
   undoSeconds: number;
   notifyPaymentDefault: boolean;
   paymentTermsDays: number;
+  /** The GST rate the cash price preview uses; the server recomputes with its own read of the same setting. */
+  gstRatePct: number;
 };
 
 /** The Payments page's settings, from the `invoicing` row, each with its fallback. */
@@ -60,5 +62,6 @@ export function paymentsSettings(rows: readonly SettingRow[] | null | undefined)
     undoSeconds: undo,
     notifyPaymentDefault: typeof v.notifyPaymentDefault === "boolean" ? v.notifyPaymentDefault : DEFAULT_NOTIFY_PAYMENT,
     paymentTermsDays: terms,
+    gstRatePct: typeof v.gstRatePct === "number" && v.gstRatePct > 0 && v.gstRatePct < 100 ? v.gstRatePct : DEFAULT_GST_RATE_PCT,
   };
 }

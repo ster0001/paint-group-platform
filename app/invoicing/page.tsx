@@ -18,7 +18,8 @@ import { SearchBox, ShowPaid } from "./payments/Tools";
 import { STAGE_NAME, longToday, money, pickerJobs, plural } from "./payments/labels";
 import { JobPanel } from "./payments/JobPanel";
 import { loadJobPanel } from "./payments/panelData";
-import { ActivityFeed } from "./payments/ActivityView";
+import { ActivityFeed, CashPayments } from "./payments/ActivityView";
+import { cashPaymentsView } from "@/lib/invoicing/cashPayments";
 import { ExpensesView } from "./payments/ExpensesView";
 import { loadExpenses } from "./payments/expensesData";
 import { expenseTotals } from "@/lib/invoicing/expenses";
@@ -47,7 +48,7 @@ const TABS = ["cust", "con", "mat", "act"] as const;
 const VIEWS = ["chase", "board", "table"] as const;
 type Tab = (typeof TABS)[number];
 type View = (typeof VIEWS)[number];
-type Params = { tab?: string; view?: string; stage?: string; q?: string; paid?: string; f?: string; cby?: string; job?: string; jt?: string; brand?: string };
+type Params = { tab?: string; view?: string; stage?: string; q?: string; paid?: string; f?: string; cby?: string; job?: string; jt?: string; brand?: string; cfy?: string; call?: string };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const BASE = "/invoicing";
@@ -83,6 +84,7 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Pro
   const current: Record<string, string | null> = {
     tab: tab === "cust" ? null : tab, view: view === "table" ? null : view, stage, q: q || null, paid: showPaid ? "1" : null, f: filter === "all" ? null : filter, brand: brandFilter === "all" ? null : brandFilter,
     cby: cby === "inv" ? null : cby,
+    cfy: tab === "act" && /^\d{4}$/.test(sp.cfy ?? "") ? sp.cfy! : null, call: tab === "act" && sp.call === "1" ? "1" : null,
   };
   const href = (over: Record<string, string | null>) => {
     const p = new URLSearchParams();
@@ -125,6 +127,14 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Pro
     );
   }
   const addressOf = new Map(page.rows.map((r) => [r.estimateId, r.address]));
+  // "Cash payments (GST exclusive)" — a section of Activity (Tom, 3 Dec). Rows already read for the
+  // page; the year, the list and its totals are lib/invoicing/cashPayments.ts. cfy = the financial
+  // year (by the year it ends in), call=1 lists every row of it.
+  const cashAll = sp.call === "1";
+  const cashView = tab === "act" ? cashPaymentsView({
+    payments: input.payments, creditNotes: input.creditNotes ?? [], invoices: input.invoices, jobs: input.jobs,
+    today: melbourneToday(now), fyEnding: /^\d{4}$/.test(sp.cfy ?? "") ? Number(sp.cfy) : null, limit: cashAll ? 100_000 : 100,
+  }) : null;
 
   const ledger: Array<{ key: Tab; d: string; t: string; v: string | null; s: string; od: string | null }> = [
     { key: "cust", d: "Money in", t: "Customers owe us", v: money(customers.outstandingCents),
@@ -141,7 +151,7 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Pro
   return (
     <div className="pm">
     {/* Inside .pm: the sheets and the toast the provider renders take the page's scoped styles. */}
-    <PaymentsUiProvider settings={{ depositOptionsPct: settings.depositOptionsPct, notifyPaymentDefault: settings.notifyPaymentDefault, today: melbourneToday(now) }}
+    <PaymentsUiProvider settings={{ depositOptionsPct: settings.depositOptionsPct, notifyPaymentDefault: settings.notifyPaymentDefault, today: melbourneToday(now), gstRatePct: settings.gstRatePct }}
       jobs={pickerJobs(page.rows)}>
       <main className="pm-wrap">
         <section className="lead">
@@ -214,6 +224,8 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Pro
         </section>
         <section hidden={tab !== "mat"} data-testid="pm-materials"><MaterialsView m={page.materials} /></section>
         <section hidden={tab !== "act"} data-testid="pm-activity">
+          {cashView ? <CashPayments view={cashView} all={cashAll} href={href} /> : null}
+          <div className="strip-h"><h2>Invoice activity</h2></div>
           {activityProblem ? <div className="note">{activityProblem}</div> : <ActivityFeed lines={feed} addressOf={addressOf} />}
         </section>
       </main>

@@ -7,7 +7,7 @@ import { centsAsInput, depositPreview, parseDollarsToCents } from "@/lib/invoici
 import { requestPreviewCents } from "@/lib/invoicing/derive";
 import {
   changeDepositAction, deleteDraftAction, finalInFullAction, invoiceInFullAction, pauseRemindersAction, requestPaymentAction, setDraftDueAction, voidInvoiceAction,
-  redraftFinalAction,
+  redraftFinalAction, writeOffInvoiceAction,
 } from "../actions";
 import AddCostSheet from "../job/[estimateId]/AddCostSheet";
 import { DepositAdjust, usePaymentsUi, type ActionSpec } from "./ActionsClient";
@@ -59,7 +59,7 @@ export function InvoiceCardActions({ c }: { c: CardSpec }) {
       </>
     );
   }
-  if (c.state === "void" || c.balanceCents <= 0) return <div className="acts">{open}</div>;
+  if (c.state === "void" || c.state === "woff" || c.balanceCents <= 0) return <div className="acts">{open}</div>;
   return (
     <>
       {changing ? <ChangeAmount c={c} onDone={() => { setChanging(false); router.refresh(); }} /> : null}
@@ -82,6 +82,17 @@ export function InvoiceCardActions({ c }: { c: CardSpec }) {
           }}>{c.chaseHold ? "Resume reminders" : "Pause reminders"}</button>
         <button type="button" className="b" disabled={busy}
           onClick={() => { const reason = window.prompt("Void this invoice — what's the reason? (The number is burnt, not reused.)"); if (reason?.trim()) run(() => voidInvoiceAction({ invoiceId: c.invoiceId, estimateId: c.estimateId, reason: reason.trim() })); }}>Void</button>
+        {/* Tom, 3 Dec: give up the UNPAID balance of this invoice. Money already received stays paid. No undo. */}
+        <button type="button" className="b" disabled={busy} data-testid="write-off"
+          onClick={() => {
+            const reason = window.prompt(`Write off the unpaid ${fmt2(c.balanceCents)} on ${c.number ?? "this invoice"} — what's the reason?`)?.trim();
+            if (!reason) return;
+            if (reason.length < 3) { setErr("Say why it is being written off — a few words at least."); return; }
+            const kept = c.paidCents > 0 ? ` The ${fmt2(c.paidCents)} already received stays as paid.` : "";
+            if (window.confirm(`Write off ${fmt2(c.balanceCents)}? It will no longer be owed or chased, and it comes off this job's profit.${kept} This cannot be undone.`)) {
+              run(() => writeOffInvoiceAction({ invoiceId: c.invoiceId, estimateId: c.estimateId, reason }));
+            }
+          }}>Write off</button>
         {open}
         <button type="button" className="b" disabled={ui.busy} onClick={() => ui.openPay(c.spec, c.invoiceId)}>Record a payment</button>
         <button type="button" className="b pri" disabled={ui.busy} onClick={() => ui.quickPay(c.spec)}>✓ Paid {fmt2(c.balanceCents)}</button>
