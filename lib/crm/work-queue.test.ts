@@ -246,6 +246,13 @@ describe("estimate_lapsed (CRM v2 P1, decision 8.11) — lapsed is a decision, n
     expect(buildLapsedItems([row({ estimates: { status: "sent", title: null, viewed_at: null } })], [], names, now)).toHaveLength(0);
   });
 
+  it("an estimate the office marked Not interested raises nothing; Estimate booked still does (Tom, 3 Dec 2026)", () => {
+    const est = { status: "expired", title: "Interior", viewed_at: null };
+    expect(buildLapsedItems([row({ estimates: { ...est, office_mark: "not_interested" } })], [], names, now)).toHaveLength(0);
+    expect(buildLapsedItems([row({ estimates: { ...est, office_mark: "estimate_booked" } })], [], names, now)).toHaveLength(1);
+    expect(buildLapsedItems([row({ estimates: { ...est, office_mark: null } })], [], names, now)).toHaveLength(1);
+  });
+
   it("keys on the estimate so a re-lapse of the same quote is the same item", () => {
     const [a] = buildLapsedItems([row()], [], names, now);
     const [b] = buildLapsedItems([row({ id: "ev2", occurred_at: ago(1) })], [], names, now);
@@ -382,6 +389,19 @@ describe("followup_due — a quote out with the customer, gone quiet (Tom, 15 Se
     viewed_at: null, total_cents: 480_000, ...over,
   });
   const names = new Map([["a1", "Sarah"]]);
+
+  it("a quote the office marked Not interested is never chased (Tom, 3 Dec 2026)", () => {
+    expect(buildQuietQuoteItems([quote({ sent_at: iso(10) })], [], names, T, NOW)).toHaveLength(1);
+    expect(buildQuietQuoteItems([quote({ sent_at: iso(10), office_mark: "not_interested" })], [], names, T, NOW)).toHaveLength(0);
+    expect(buildQuietQuoteItems([quote({ sent_at: iso(10), office_mark: "estimate_booked" })], [], names, T, NOW)).toHaveLength(1);
+  });
+  it("an older wanted quote to the same customer is still chased when the newest is Not interested", () => {
+    const items = buildQuietQuoteItems([
+      quote({ id: "e-new", sent_at: iso(6), office_mark: "not_interested" }),
+      quote({ id: "e-old", sent_at: iso(10) }),
+    ], [], names, T, NOW);
+    expect(items.map((i) => i.subjectRef.id)).toEqual(["e-old"]);
+  });
 
   it("an Airtable history quote raises a card only for a hot or warm customer (Tom, 16 Sep)", () => {
     const imported = quote({ source: "airtable", sent_at: iso(10) });

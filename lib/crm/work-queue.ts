@@ -17,6 +17,7 @@ import { mergeBookingRules } from "@/lib/visits/schedule";
 import { ZONE_WORDS } from "@/lib/visits/zoneWords";
 import { loadEstimateStages, STAGE_DRAFT_COLUMNS, STAGE_ESTIMATE_COLUMNS, type StageDraftRow, type StageEstimateRow } from "./estimateStageLoad";
 import { parseLeadSnapshot } from "@/lib/estimate/leadSnapshot";
+import { chasingStopped } from "@/lib/estimate/officeMark";
 import { leadRangeWords, streetOf } from "@/lib/automations/leadSequence";
 import { customerCheckins, dayLabel, jobDays } from "@/lib/workorder/jobRhythm";
 import { melbourneDayStartUtc } from "@/lib/workorder/console";
@@ -1826,7 +1827,7 @@ export type LapsedEventRow = {
   id: string; account_id: string; estimate_id: string | null; occurred_at: string;
   payload: { totalCents?: number; sentAt?: string | null; validUntil?: string | null } | null;
   /** The estimate as it is NOW: re-sent means the item is gone. */
-  estimates: { status: string; title: string | null; viewed_at: string | null } | null;
+  estimates: { status: string; title: string | null; viewed_at: string | null; office_mark?: string | null } | null;
 };
 
 /**
@@ -1839,6 +1840,8 @@ export function buildLapsedItems(rows: LapsedEventRow[], attempts: ContactEventR
   const items: WorkItem[] = [];
   for (const ev of rows) {
     if (ev.estimates && ev.estimates.status !== "expired") continue;
+    // Tom, 3 Dec 2026: an estimate the office marked "Not interested" is not a decision waiting on anyone.
+    if (chasingStopped(ev.estimates?.office_mark)) continue;
     const touched = attempts.some((a) => a.account_id === ev.account_id && a.occurred_at > ev.occurred_at);
     if (touched) continue;
     const who = accountNames.get(ev.account_id) ?? "A customer";
@@ -1875,6 +1878,8 @@ export type QuietQuoteRow = {
   sent_at: string | null; created_at: string; viewed_at: string | null; total_cents: number | null;
   /** estimates.source — an Airtable history quote ('airtable') is only chased for a hot or warm customer (Tom, 16 Sep 2026). */
   source?: string | null;
+  /** estimates.office_mark (20270324) — 'not_interested' is a job we do not want, so it is never chased (Tom, 3 Dec 2026). */
+  office_mark?: string | null;
 };
 
 /** The event types that count as a person following up — one list, shared by
@@ -1917,6 +1922,9 @@ export function buildQuietQuoteItems(
   const newestByAccount = new Map<string, QuietQuoteRow>();
   for (const r of rows) {
     if (r.status !== "sent" || !r.account_id) continue;
+    // Tom, 3 Dec 2026: marked "Not interested" — dropped BEFORE the newest-per-customer pick, so an
+    // older quote to the same customer that we do still want is chased as usual.
+    if (chasingStopped(r.office_mark)) continue;
     if (answeredByAcceptance(acceptedAt, r.account_id, r.sent_at ?? r.created_at)) continue;
     // Tom, 16 Sep 2026: the 210 open quotes brought across from Airtable raise
     // a card only where the customer is hot or warm ("in negotiation" is hot
@@ -3245,7 +3253,7 @@ export async function buildWorkQueue(supabase: SupabaseClient, now = new Date())
       .limit(CAP.wizard),
     // P1: quotes that lapsed in the last 60 days, with the estimate as it is now.
     realOnly(supabase.from("crm_events")
-      .select("id, account_id, estimate_id, occurred_at, payload, estimates(status, title, viewed_at)"))
+      .select("id, account_id, estimate_id, occurred_at, payload, estimates(status, title, viewed_at, office_mark)"))
       .eq("type", "estimate_lapsed")
       .gte("occurred_at", new Date(now.getTime() - 60 * 86_400_000).toISOString())
       .order("occurred_at", { ascending: true })
@@ -3295,7 +3303,7 @@ export async function buildWorkQueue(supabase: SupabaseClient, now = new Date())
   // become follow-ups. Sent in the last 90 days — older ones have lapsed
   // (their own item) or are being ignored on purpose.
   const quoteRes = await realOnly(supabase.from("estimates")
-    .select("id, title, account_id, status, sent_at, created_at, viewed_at, total_cents, source"))
+    .select("id, title, account_id, status, sent_at, created_at, viewed_at, total_cents, source, office_mark"))
     .eq("status", "sent").not("account_id", "is", null)
     .gte("sent_at", since90d)
     .order("sent_at", { ascending: false }).limit(CAP.quotes);

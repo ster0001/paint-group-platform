@@ -5,6 +5,7 @@ import {
 import { rangeBandPct, rangeFromTotal, type BandSettings } from "@/lib/wizard/policy";
 import { isPhotoKind } from "@/lib/wizard/documents";
 import { parseLeadSnapshot } from "@/lib/estimate/leadSnapshot";
+import { officeMarkOf, type OfficeMark } from "@/lib/estimate/officeMark";
 
 /**
  * C7b — one estimates-list row, assembled on the server from the records
@@ -28,6 +29,10 @@ export type RawListRow = {
   account_id: string | null;
   /** Paint Home brief §6: which shopfront the lead came through (null = Paint Group). */
   brand?: string | null;
+  /** Tom, 3 Dec 2026: a quote without a visit (migration 20270322). */
+  online_estimate?: boolean | null;
+  /** Tom, 3 Dec 2026: the office mark — estimate_booked | not_interested (migration 20270324). */
+  office_mark?: string | null;
   /** `builder_state->wizard->state->>jobType` — present only on a wizard estimate. */
   wizard_job: string | null;
   /** `builder_state->wizard->snapshot` — the submit-time baseline (proving). */
@@ -56,6 +61,10 @@ export type ListRow = {
   source: string | null;
   /** Paint Home brief §6: the pill and the `?brand=` filter read this. */
   brand: string | null;
+  /** Tom, 3 Dec 2026: the "Online estimate" chip beside the brand pill — no site visit needed. */
+  onlineEstimate: boolean;
+  /** Tom, 3 Dec 2026: the solid pill in the Status cell; null = no mark. */
+  officeMark: OfficeMark | null;
   /** The Pack tab exists for this row (same test the quote shell applies). */
   hasWizard: boolean;
   pill: EstimatePill;
@@ -145,6 +154,7 @@ export function buildListRow(
     id: raw.id,
     number: raw.number ?? null,
     customer, address, title: raw.title, status: raw.status, created_at: raw.created_at, viewed_at: raw.viewed_at, source: raw.source, brand: raw.brand ?? null,
+    onlineEstimate: raw.online_estimate === true, officeMark: officeMarkOf(raw.office_mark),
     hasWizard, pill, action, value, wizard: deps.wizard,
     viewCount: views.length, cameBack: Math.max(0, (deps.wizard?.visits ?? 1) - 1),
   };
@@ -157,7 +167,7 @@ export function buildListRow(
  * rather than the whole tree.
  */
 export const LIST_SELECT =
-  "id, number, title, status, total_cents, created_at, viewed_at, accepted_at, valid_until, source, account_id, brand, lead_snapshot, "
+  "id, number, title, status, total_cents, created_at, viewed_at, accepted_at, valid_until, source, account_id, brand, online_estimate, office_mark, lead_snapshot, "
   + "wizard_job:builder_state->wizard->state->>jobType, snapshot:builder_state->wizard->snapshot, "
   + "requests:confirmation_requests(kind, status, requested_at, suggested_action, fixed_price_cents), "
   + "views:estimate_views(updated_at), work_orders(id), sources:estimate_sources(kind), "

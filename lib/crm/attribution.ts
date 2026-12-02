@@ -29,6 +29,9 @@ export const SOURCES = [
   { key: "sign_or_vehicle", label: "Sign or vehicle" },
   { key: "phone", label: "Phone enquiry" },
   { key: "direct", label: "Direct" },
+  // Tom, 3 Dec 2026: two sources the office picks by hand (migration 20270323).
+  { key: "real_estate", label: "Real estate" },
+  { key: "post_card", label: "Post card" },
   { key: "other", label: "Other" },
   { key: "unknown", label: "Not recorded" },
 ] as const;

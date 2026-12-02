@@ -115,7 +115,7 @@ export default async function QuotePage({
     supabase.from("settings").select("*"),
     supabase.from("line_items").select("*").order("type").order("name"),
     supabase.from("area_names").select("area, type").order("type").order("area"),
-    id ? supabase.from("estimates").select("id, number, title, brand, builder_state, share_token, status, sent_at, viewed_at, accepted_at, accepted_name, accepted_signature, valid_until, presentation_id, lead_source, sent_snapshot, selected_options, source, external_ref, total_cents, subtotal_cents, level_of_finish, declined_at, created_at, account_id, reporting_excluded_at, reporting_excluded_reason").eq("id", id).single() : Promise.resolve({ data: null }),
+    id ? supabase.from("estimates").select("id, number, title, brand, builder_state, share_token, status, sent_at, viewed_at, accepted_at, accepted_name, accepted_signature, valid_until, presentation_id, lead_source, sent_snapshot, selected_options, source, external_ref, total_cents, subtotal_cents, level_of_finish, declined_at, created_at, account_id, reporting_excluded_at, reporting_excluded_reason, online_estimate, office_mark").eq("id", id).single() : Promise.resolve({ data: null }),
     id ? supabase.from("work_orders").select("*").eq("estimate_id", id).maybeSingle() : Promise.resolve({ data: null }),
     supabase.from("contractors").select("id, profiles(name)").eq("active", true),
     supabase.from("presentations").select("id, name, is_default, presentation_blocks(kind, position, enabled, content)").order("name"),
@@ -157,7 +157,7 @@ export default async function QuotePage({
   // Load an existing saved quote (?id=), or start a NEW estimate pre-filled from
   // a saved template (?template=). A template opens with no id, so saving it
   // creates a fresh estimate rather than overwriting the template.
-  type Initial = { id: string | null; number?: number | null; title: string | null; builder_state: unknown; share_token?: string | null; status?: string | null; sent_at?: string | null; viewed_at?: string | null; accepted_at?: string | null; accepted_name?: string | null; accepted_signature?: string | null; valid_until?: string | null; presentation_id?: string | null; lead_source?: string | null; selected_options?: string[] | null; source?: string | null; external_ref?: Record<string, unknown> | null; reporting_excluded_at?: string | null; reporting_excluded_reason?: string | null };
+  type Initial = { id: string | null; number?: number | null; title: string | null; builder_state: unknown; share_token?: string | null; status?: string | null; sent_at?: string | null; viewed_at?: string | null; accepted_at?: string | null; accepted_name?: string | null; accepted_signature?: string | null; valid_until?: string | null; presentation_id?: string | null; lead_source?: string | null; selected_options?: string[] | null; source?: string | null; external_ref?: Record<string, unknown> | null; reporting_excluded_at?: string | null; reporting_excluded_reason?: string | null; online_estimate?: boolean | null; office_mark?: string | null };
   let initial: Initial | null = null;
   if (id) {
     if (estimateRes.data) initial = estimateRes.data as Initial;
@@ -273,7 +273,8 @@ export default async function QuotePage({
   const bundle = hasWizard && id ? await loadPackBundle(supabase, id) : null;
   const funnelBar = id && initial ? (
     <EstimateFunnelBar supabase={supabase} estimateId={id} number={(initial as { number?: number | null }).number ?? null}
-      brand={(initial as { brand?: string | null }).brand ?? null} source={(initial as { source?: string | null }).source ?? null} />
+      brand={(initial as { brand?: string | null }).brand ?? null} source={(initial as { source?: string | null }).source ?? null}
+      onlineEstimate={initial.online_estimate === true} officeMark={initial.office_mark ?? null} />
   ) : null;
   const strip0 = bundle ? <EstimateStrip bundle={bundle} /> : null;
   const strip = <>{funnelBar}{strip0}</>;
