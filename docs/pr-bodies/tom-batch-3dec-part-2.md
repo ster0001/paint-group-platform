@@ -30,6 +30,10 @@ All seven are applied on the TEST project (apply-migrations.mjs, 384 total). Non
 - "Multiple boxes on search for the same property" is parked at Tom's word.
 
 ## Proof
-See the bottom of this file (filled in after the combined run).
+- Unit on the combined branch: 471 files, 4643 passed. Typecheck clean apart from the two `LayoutProps` errors this clone has without Next's generated types. Lint 0 errors, 4 existing warnings.
+- e2e on the test stack (C1), combined branch, one run: **23 passed, 1 failed** — `tom-batch-3dec-money`, `-notes`, `-estimates`, `tom-batch-3dec`, `ledger-parity`, `estimates-list` all green. Separately `payments-actions` 9/9.
+- The one red is `e2e/payments-full-loop.spec.ts`, which is NOT on the CI list and is stale against main: it looks for buttons named "✓ Paid $…" and "Cash or part", and main says "One-click paid" and "Record a payment". The first was corrected here and the spec then ran through deposit, send, message, paid/undo/paid, supplier, contractor and the final invoice before stopping at the second. Not fixed further.
+- NOT run: the customer-journey suite (CI is the proof). NOT looked at by eye in a browser: the layout of the notes column, the cash payments section, the pills and the Schedule strip.
+- The SQL has run only on the test project.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
