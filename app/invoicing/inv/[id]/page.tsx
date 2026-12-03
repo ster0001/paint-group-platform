@@ -3,6 +3,8 @@ import { createClient } from "@/lib/supabase/server";
 import { loadInvoiceDoc } from "../../data";
 import { shortDay } from "../../format";
 import { previouslyInvoicedCents } from "@/lib/invoicing/ledger";
+import { invoiceBalanceCents, invoicePaidCents } from "@/lib/invoicing/derive";
+import { toDerive, toDerivePayments } from "../../data";
 import InvoiceDoc, { type DocLine, type DocPayment } from "./InvoiceDoc";
 import ReadFailureNotice from "../../ReadFailureNotice";
 import Link from "next/link";
@@ -62,6 +64,7 @@ export default async function InvoiceDocPage({
     };
   });
 
+  const derivePays = toDerivePayments(job.payments);
   const payments: DocPayment[] = job.payments
     .filter((p) => p.status === "succeeded")
     .map((p) => {
@@ -107,9 +110,13 @@ export default async function InvoiceDocPage({
         previouslyInvoicedCents: previouslyInvoicedCents(Number(job.ledger.invoiced_cents), { totalIncCents: invoice.total_inc_cents, status: invoice.status }),
         driftCents: doc.driftCents,
         decisionDriftCents,
+        paidCents: invoicePaidCents({ id: invoice.id }, derivePays),
+        balanceCents: Math.max(0, invoiceBalanceCents(toDerive([invoice])[0], derivePays)),
       }}
       meta={{
         billedTo: invoice.estimates?.accepted_name || job.estimate?.accepted_name || "—",
+        phone: job.estimate?.contact_phone?.trim() || null,
+        email: job.estimate?.contact_email?.trim() || null,
         address: invoice.estimates?.job_address || "",
         jobTitle: invoice.estimates?.job_title || invoice.estimates?.title || "",
         woRef: job.wo?.wo_ref ?? null,

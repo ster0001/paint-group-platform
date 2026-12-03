@@ -56,8 +56,10 @@ export default function InvoiceDoc({
     subtotalExCents: number; gstCents: number; totalIncCents: number;
     adjustedCents: number; previouslyInvoicedCents: number;
     driftCents: number; decisionDriftCents: number | null;
+    /** Received against THIS invoice, and what it still owes (Tom, 3 Dec). */
+    paidCents: number; balanceCents: number;
   };
-  meta: { billedTo: string; address: string; jobTitle: string; woRef: string | null; issued: string | null; due: string | null };
+  meta: { phone?: string | null; email?: string | null; billedTo: string; address: string; jobTitle: string; woRef: string | null; issued: string | null; due: string | null };
   entity: Record<string, string>;
   bank: Record<string, string>;
   lines: DocLine[];
@@ -219,7 +221,10 @@ export default function InvoiceDoc({
         </div>
 
         <div className="doc-meta">
-          <div><div className="k">Billed to</div><div className="v">{meta.billedTo}<small>{meta.address}</small></div></div>
+          <div><div className="k">Billed to</div><div className="v">{meta.billedTo}<small>{meta.address}</small>
+            {meta.phone ? <small data-testid="doc-phone"><a href={`tel:${meta.phone.replace(/\s+/g, "")}`}>{meta.phone}</a></small> : null}
+            {meta.email ? <small data-testid="doc-email"><a href={`mailto:${meta.email}`}>{meta.email}</a></small> : null}
+          </div></div>
           <div><div className="k">Job</div><div className="v">{meta.jobTitle || "—"}<small>{meta.woRef ?? ""}</small></div></div>
           <div><div className="k">Invoice no.</div><div className="v mono">{number ?? "— at issue"}</div></div>
           <div><div className="k">Issued</div><div className="v mono">{meta.issued ?? "— at issue"}</div></div>
@@ -272,7 +277,15 @@ export default function InvoiceDoc({
           )}
           <div className="trow"><span>This invoice — subtotal</span><b>{fmt2(totals.subtotalExCents)}</b></div>
           <div className="trow"><span>GST (10%)</span><b>{fmt2(totals.gstCents)}</b></div>
-          <div className="trow big"><span>{isFinal ? "Balance due" : "Total inc GST"}</span><b data-testid="doc-total">{fmt2(totals.totalIncCents)}</b></div>
+          {/* Tom, 3 Dec: a paid invoice said "Balance due $X" — its own total. With money
+              received the total is the total, and the line under it is what is left. */}
+          <div className="trow big"><span>{isFinal && totals.paidCents <= 0 ? "Balance due" : isFinal ? "This invoice — total inc GST" : "Total inc GST"}</span><b data-testid="doc-total">{fmt2(totals.totalIncCents)}</b></div>
+          {totals.paidCents > 0 && (
+            <>
+              <div className="trow"><span>Received</span><b>−{fmt2(totals.paidCents)}</b></div>
+              <div className="trow big" data-testid="doc-balance"><span>{totals.balanceCents <= 0 ? "Balance due — paid in full" : "Balance due"}</span><b>{fmt2(totals.balanceCents)}</b></div>
+            </>
+          )}
           {/* Deposit / progress: what the job still owes after this one (Tom, 1 Sep). */}
           {incAnchored && (
             <>

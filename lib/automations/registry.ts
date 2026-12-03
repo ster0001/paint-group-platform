@@ -785,7 +785,7 @@ export const AUTOMATIONS: Automation[] = [
   {
     key: "office_estimate_chat", name: "Customer wrote on the estimate chat", audience: "office", channels: ["email", "sms"], kind: "automatic",
     defaultChannel: "both", sendKind: "office_alert", quietExempt: true, capExempt: true,
-    trigger: "A customer sends a message from the chat on their estimate (Ask a question / Chat with us / Message us). Who is told is each person's routing under Settings → Staff logins; with nobody routed, the office address is emailed. E8 (17 Nov 2026): in office hours (Mon–Fri 8–5, the Settings holidays out) by email and the chat pop-up; out of hours the Text box as well, and the subject carries an (after hours) tag.",
+    trigger: "A customer sends a message from the chat on their estimate (Ask a question / Chat with us / Message us). Since 1 Dec 2026 a customer's TEXT reply counts the same: it is put on the chat of their estimate and announced here. Who is told is each person's routing under Settings → Staff logins; with nobody routed, the office address is emailed. E8 (17 Nov 2026): in office hours (Mon–Fri 8–5, the Settings holidays out) by email and the chat pop-up; out of hours the Text box as well, and the subject carries an (after hours) tag.",
     templates: [
       { field: "officeEstimateChatSubject", label: "Email subject", kind: "subject", placeholders: ["{{customer}}", "{{job}}", "{{message}}", "{{hours_tag}}", "{{hours_line}}", "{{link}}"] },
       { field: "officeEstimateChatBody", label: "Message", kind: "body", placeholders: ["{{customer}}", "{{job}}", "{{message}}", "{{hours_tag}}", "{{hours_line}}", "{{link}}"] },

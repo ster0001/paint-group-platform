@@ -309,10 +309,28 @@ export async function setRelationshipState(accountId: string, input: StateInput)
     p_lost_reason: input.state === "lost" ? input.lostReason : null,
   });
   if (error) return { ok: false, message: error.message };
+  // Tom, 3 Dec: "anything marked as lost to auto delete follow ups from the system".
+  // The follow-up date and any old snooze come off with it, so a customer who
+  // comes back later starts clean. A failure here is said, not swallowed.
+  let lostExtra = "";
+  if (input.state === "lost") {
+    const { data: dates, error: readErr } = await supabase.from("accounts").select("followup_due_at, snoozed_until").eq("id", accountId).maybeSingle();
+    if (readErr) lostExtra = ` The follow-up date could not be checked: ${readErr.message}`;
+    else {
+      if (dates?.followup_due_at) {
+        const { error: e1 } = await supabase.rpc("crm_set_followup", { p_account_id: accountId, p_due_at: null, p_note: null });
+        lostExtra = e1 ? ` The follow-up date could not be removed: ${e1.message}` : " Follow-up date removed.";
+      }
+      if (dates?.snoozed_until) {
+        const { error: e2 } = await supabase.rpc("crm_snooze", { p_account_id: accountId, p_until: null, p_reason: null });
+        if (e2) lostExtra += ` The snooze could not be removed: ${e2.message}`;
+      }
+    }
+  }
   await refreshFor(supabase, accountId);
   revalidateRecord(accountId);
   const word = input.state === "delayed" ? `Delayed until ${new Intl.DateTimeFormat("en-AU", { timeZone: "Australia/Melbourne", day: "numeric", month: "short" }).format(new Date(until!))}.`
-    : input.state === "do_not_contact" ? "Marked do not contact." : input.state === "lost" ? "Marked lost." : input.state === "archived" ? "Archived." : "Active again.";
+    : input.state === "do_not_contact" ? "Marked do not contact." : input.state === "lost" ? `Marked lost.${lostExtra}` : input.state === "archived" ? "Archived." : "Active again.";
   return { ok: true, message: word };
 }
 

@@ -302,3 +302,16 @@ export function timelineStamp(iso: string, now: Date = new Date()): string {
   if (days === 1) return `Yest ${time}`;
   return `${d.toLocaleDateString("en-AU", { day: "numeric", month: "short" })} ${time}`;
 }
+
+/**
+ * Tom, 3 Dec: "Log all information from discussions on the summary page so we
+ * can quickly see what stage it is at." The conversations — calls, messages
+ * left, notes, what the customer wrote or texted back — newest first, for the
+ * status card at the top of the record. The full history stays underneath.
+ */
+const DISCUSSION_TYPES: ReadonlySet<string> = new Set([
+  "call_connected", "call_no_answer", "message_left", "note_added", "sms_reply", "message_in", "callback_requested",
+]);
+export function discussionRows(timeline: ReadonlyArray<TimelineRow>, limit = 6): TimelineRow[] {
+  return timeline.filter((r) => DISCUSSION_TYPES.has(r.type)).slice(0, limit);
+}
