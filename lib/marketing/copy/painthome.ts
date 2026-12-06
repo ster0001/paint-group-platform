@@ -149,8 +149,8 @@ export const PAINTHOME_COPY: SiteCopy = {
     call_line: "Ten minutes online. Confirmed on one call. Mon to Fri, 8am to 5pm.",
   },
   meta: {
-    title_tag: "Paint Home | Your qualified local painters",
-    meta_description: "Apartments, units and smaller homes across Melbourne, priced online in about ten minutes and confirmed on one short call. Most jobs need no site visit.",
+    title_tag: "How Much Does It Cost to Paint My House? See Your Price Online | Paint Home",
+    meta_description: "How much does it cost to paint a house in Melbourne? See what finished jobs cost, then price your own home online in about ten minutes. Confirmed on one short call.",
     service_type: "Residential painting",
   },
 };

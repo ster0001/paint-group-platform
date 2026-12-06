@@ -58,7 +58,7 @@ test.describe("Paint Home — brand and words (sessions 1–2)", () => {
 
     await page.goto(phRoot);
     await dismiss(page);
-    await expect(page).toHaveTitle("Paint Home | Your qualified local painters");
+    await expect(page).toHaveTitle("How Much Does It Cost to Paint My House? See Your Price Online | Paint Home"); // Tom, 1 Dec 2026: the search phrase leads the title
     await expect(page.locator("main")).toHaveAttribute("data-audience", "painthome");
     await expect(page.locator(".shopfront")).toHaveAttribute("data-brand", "painthome");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Your qualifiedlocal painters.");
