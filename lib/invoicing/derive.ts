@@ -9,7 +9,7 @@
 
 import type { InvoiceStatus } from "./stateMachine";
 import { OPEN_STATUSES } from "./stateMachine";
-import { isOverdue } from "./ledger";
+import { CASH_PRICE_REASON, isOverdue } from "./ledger";
 import { melbourneDatePlus } from "@/lib/time/workingDays";
 
 /** The Melbourne calendar day of `now` (yyyy-mm-dd) — never toISOString().slice(0, 10). */
@@ -25,9 +25,19 @@ export type DeriveInvoice = {
   totalIncCents: number;
   dueOn: string | null;
   issuedOn: string | null;
+  /**
+   * Credit notes recorded against this invoice (inc GST) — today only the cash
+   * price adjustment (20270326). They come off what the invoice still owes;
+   * the invoice's own totals are never rewritten. Absent = none loaded.
+   */
+  creditCents?: number;
 };
 
 export type DerivePayment = {
+  /** The payment row, when the reader loaded it (the cash list links a credit note to its payment). */
+  id?: string;
+  /** bank_transfer | cash | stripe_card | other, when the reader loaded it. */
+  method?: string | null;
   invoiceId: string;
   amountCents: number;
   status: string; // pending | succeeded | failed | refunded
@@ -45,11 +55,54 @@ export function invoicePaidCents(
   return succeededFor(payments, invoice.id).reduce((a, p) => a + p.amountCents, 0);
 }
 
+/**
+ * What ONE invoice still owes: its total, less its credit notes, less the money
+ * received. A written-off invoice owes nothing — the unpaid part was given up
+ * (20270325) and is reported by `invoiceWrittenOffCents`, never chased.
+ */
 export function invoiceBalanceCents(
   invoice: DeriveInvoice,
   payments: readonly DerivePayment[],
 ): number {
-  return invoice.totalIncCents - invoicePaidCents(invoice, payments);
+  if (invoice.status === "written_off") return 0;
+  return invoice.totalIncCents - (invoice.creditCents ?? 0) - invoicePaidCents(invoice, payments);
+}
+
+/**
+ * The amount given up on a written-off invoice: what it still owed when it was
+ * written off — total, less credit notes, less the money received on it. Zero
+ * for every other status. The SQL twin is the `wo` term of `invoice_ledger`.
+ */
+export function invoiceWrittenOffCents(
+  invoice: DeriveInvoice,
+  payments: readonly DerivePayment[],
+): number {
+  if (invoice.status !== "written_off") return 0;
+  return Math.max(0, invoice.totalIncCents - (invoice.creditCents ?? 0) - invoicePaidCents(invoice, payments));
+}
+
+export { CASH_PRICE_REASON };
+
+export type DeriveCreditNote = {
+  id?: string;
+  invoiceId: string;
+  /** The cash payment a cash-price credit belongs to. */
+  paymentId?: string | null;
+  reason: string;
+  totalIncCents: number;
+  createdAt?: string | null;
+};
+
+/** Per invoice: every credit note added up, and the cash-price ones on their own. */
+export function creditsByInvoice(notes: readonly DeriveCreditNote[]): Map<string, { creditCents: number; cashPriceCents: number }> {
+  const out = new Map<string, { creditCents: number; cashPriceCents: number }>();
+  for (const n of notes) {
+    const cur = out.get(n.invoiceId) ?? { creditCents: 0, cashPriceCents: 0 };
+    cur.creditCents += n.totalIncCents;
+    if (n.reason === CASH_PRICE_REASON) cur.cashPriceCents += n.totalIncCents;
+    out.set(n.invoiceId, cur);
+  }
+  return out;
 }
 
 /** Whole days from `a` to `b` (both yyyy-mm-dd); positive when b is later. */
@@ -66,7 +119,7 @@ export function invoiceIsOverdue(
     {
       status: invoice.status,
       dueOn: invoice.dueOn,
-      totalIncCents: invoice.totalIncCents,
+      totalIncCents: invoice.totalIncCents - (invoice.creditCents ?? 0),
       paidCents: invoicePaidCents(invoice, payments),
     },
     now,

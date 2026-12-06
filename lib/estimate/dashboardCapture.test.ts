@@ -9,7 +9,7 @@
  *   · the sender column is server-owned (never granted to `authenticated`);
  *   · the file registers itself in _prod_migrations under its own name.
  */
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { SOURCE_KEYS } from "@/lib/crm/attribution";
@@ -18,8 +18,18 @@ import { LEAD_SOURCE_OPTIONS, LEAD_SOURCE_REQUIRED, NOT_RECORDED, isLeadSource, 
 const FILE = "20270175000000_dashboard_capture_estimates.sql";
 const sql = readFileSync(resolve(process.cwd(), "supabase/migrations", FILE), "utf8");
 
+/**
+ * The vocabulary is `create or replace`d by later migrations (20270323 added
+ * Real estate and Post card), so the list Postgres actually holds is the one in
+ * the NEWEST file that defines the function — that is the file compared here.
+ */
+const DIR = resolve(process.cwd(), "supabase/migrations");
+const KEYS_FILE = readdirSync(DIR).filter((f) => f.endsWith(".sql")).sort()
+  .filter((f) => /create or replace function public\.lead_source_keys\(\)/.test(readFileSync(resolve(DIR, f), "utf8"))).pop();
+
 function sqlLeadSourceKeys(): string[] {
-  const m = sql.match(/create or replace function public\.lead_source_keys\(\)[\s\S]*?select array\[([\s\S]*?)\];/);
+  if (!KEYS_FILE) throw new Error("no migration defines lead_source_keys()");
+  const m = readFileSync(resolve(DIR, KEYS_FILE), "utf8").match(/create or replace function public\.lead_source_keys\(\)[\s\S]*?select array\[([\s\S]*?)\];/);
   if (!m) throw new Error("lead_source_keys() not found in the migration");
   return [...m[1].matchAll(/'([a-z_]+)'/g)].map((x) => x[1]);
 }
@@ -31,6 +41,10 @@ function sendEstimateBody(): string {
 }
 
 describe("dashboard 0a · lead-source vocabulary", () => {
+  it("reads the newest definition of the function, not the first", () => {
+    expect(KEYS_FILE).toBe("20270323000000_lead_source_real_estate_post_card.sql");
+    expect(sqlLeadSourceKeys()).toEqual(expect.arrayContaining(["real_estate", "post_card"]));
+  });
   it("Postgres and the CRM carry the same keys in the same order", () => {
     expect(sqlLeadSourceKeys()).toEqual([...SOURCE_KEYS]);
   });

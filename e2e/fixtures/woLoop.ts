@@ -138,6 +138,14 @@ export async function destroyLoopFixture(db: SupabaseClient, fixture: LoopFixtur
   // spec that signs its job creates a stub invoice — deleting the estimate
   // with it still attached is refused by the database (found 23 Aug: three $0
   // stubs and three closed WO-E2E* jobs left behind by the walkthrough-v3 run).
+  // 20270326: a cash price adjustment is a credit note pinned to its invoice AND its payment
+  // (both RESTRICT) — it goes first, or the invoices delete below is refused.
+  {
+    const { data: invs, error: invErr } = await db.from("invoices").select("id").eq("estimate_id", fixture.estimateId);
+    if (invErr) failures.push(`invoices (read for credit notes): ${invErr.message}`);
+    const invoiceIds = ((invs ?? []) as { id: string }[]).map((i) => i.id);
+    if (invoiceIds.length) await purge("credit_notes", db.from("credit_notes").delete().in("invoice_id", invoiceIds));
+  }
   await purge("invoices", db.from("invoices").delete().eq("estimate_id", fixture.estimateId));
   // Contractor invoices too (Step 5): work_order_id is ON DELETE RESTRICT and
   // sign-off auto-drafts one, so a signed job's fixture would leak without this.

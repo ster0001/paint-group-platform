@@ -74,7 +74,10 @@ export function buildTradeMoney(input: {
       status: inv.status as DeriveInvoice["status"],
       totalIncCents: inv.total_inc_cents, dueOn: inv.due_on, issuedOn: inv.issued_on,
     };
-    const balanceCents = invoiceBalanceCents(d, dPayments);
+    // A PAID invoice owes nothing (lib/portal/money.ts has the same rule): one settled at the
+    // cash price (20270326) carries a credit note the customer's session cannot read, and
+    // total − received would show its GST as still owing.
+    const balanceCents = inv.status === "paid" ? Math.min(0, invoiceBalanceCents(d, dPayments)) : invoiceBalanceCents(d, dPayments);
     const overdue = invoiceIsOverdue(d, dPayments, input.now);
     const row: TradeMoneyRow = {
       invoiceId: inv.id, number: inv.number, kind: inv.kind, status: inv.status,

@@ -1,6 +1,8 @@
 import { createClient } from "@/lib/supabase/server";
 import { loadBoard } from "@/lib/scheduling/board";
 import { addDays, isDateString as isDate, localIso } from "@/lib/scheduling/dates";
+import { loadPastEndJobs, pastEndDayLabel } from "@/lib/invoicing/pastEndJobs";
+import { reportError } from "@/lib/monitoring/report";
 import ScheduleBoard from "./ScheduleBoard";
 
 export const dynamic = "force-dynamic";
@@ -23,9 +25,19 @@ export default async function SchedulePage({
   const RANGE = Math.min(112, Math.max(7, Number(sp.days) || 28));
   const to = addDays(from, RANGE);
 
-  const board = await loadBoard(from, to);
-
   const supabase = await createClient();
+  // Tom, 3 Dec 2026: jobs past their end date with money still to raise — the same derived
+  // list the work queue's "check and invoice" item reads (lib/invoicing/pastEndJobs.ts).
+  const [board, pastEndRead] = await Promise.all([
+    loadBoard(from, to),
+    loadPastEndJobs(supabase, new Date())
+      .catch((e: unknown) => ({ jobs: [], error: e instanceof Error ? e.message : String(e), truncated: false })),
+  ]);
+  if (pastEndRead.error) reportError(new Error(pastEndRead.error), { where: "SchedulePage.pastEnd" });
+  const pastEnd = pastEndRead.jobs.map((j) => ({
+    workOrderId: j.workOrderId, estimateId: j.estimateId, address: j.address, woRef: j.woRef, finished: pastEndDayLabel(j.endDate),
+  }));
+
   const { data: viewRow } = await supabase
     .from("settings")
     .select("value")
@@ -46,6 +58,8 @@ export default async function SchedulePage({
       savedViews={savedViews}
       approvals={board.approvals}
       errors={board.errors}
+      pastEnd={pastEnd}
+      pastEndProblem={pastEndRead.error ? "The jobs past their end date could not be checked — reload the page." : null}
     />
   );
 }

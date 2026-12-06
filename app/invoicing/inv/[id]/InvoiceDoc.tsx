@@ -13,12 +13,14 @@ import {
   setDraftTotalAction,
   updateLineAction,
   voidInvoiceAction,
+  writeOffInvoiceAction,
   type InvoicingResult,
 } from "../../actions";
 import { fmt2, fmtSigned2, kindLabelWithContext, STATUS_LABEL } from "../../format";
 import SendInvoiceSheet from "../../SendInvoiceSheet";
 import { melbourneDate } from "@/lib/workorder/console";
 import { useSaveBeforeLeave } from "@/app/components/useSaveBeforeLeave";
+import { cashPrice } from "@/lib/invoicing/cashPrice";
 
 /**
  * §7.3 client — the document editor. Every edit submits INTENT to a server
@@ -44,7 +46,12 @@ export type DocPayment = { label: string; sub: string; amountCents: number };
 
 export default function InvoiceDoc({
   invoiceId, estimateId, kind, status, number, token, isDraft, totals, meta, entity, bank, lines, payments, prevNumbers,
+  writtenOffReason = null, gstRatePct = 10,
 }: {
+  /** Why the unpaid balance was written off, when it was. */
+  writtenOffReason?: string | null;
+  /** The cash price preview's rate; the server recomputes the figures it stores. */
+  gstRatePct?: number;
   invoiceId: string;
   estimateId: string;
   kind: string;
@@ -58,6 +65,10 @@ export default function InvoiceDoc({
     driftCents: number; decisionDriftCents: number | null;
     /** Received against THIS invoice, and what it still owes (Tom, 3 Dec). */
     paidCents: number; balanceCents: number;
+    /** Credit notes on this invoice — the cash price adjustment (GST taken off for cash). */
+    creditCents: number;
+    /** What was given up when the invoice was written off; 0 otherwise. */
+    writtenOffCents: number;
   };
   meta: { phone?: string | null; email?: string | null; billedTo: string; address: string; jobTitle: string; woRef: string | null; issued: string | null; due: string | null };
   entity: Record<string, string>;
@@ -77,6 +88,11 @@ export default function InvoiceDoc({
   const [payMethod, setPayMethod] = useState<"bank_transfer" | "cash" | "other">("bank_transfer");
   const [payDollars, setPayDollars] = useState("");
   const [payRef, setPayRef] = useState("");
+  // Tom, 3 Dec: cash is taken at the cash price — the GST comes off the invoice. On by default for cash.
+  const [cashGstOff, setCashGstOff] = useState(true);
+  // A draft has nothing received and no credit: it owes its total (the server issues it first).
+  const cash = cashPrice(isDraft ? totals.totalIncCents : totals.balanceCents, gstRatePct);
+  const cashOn = payMethod === "cash" && cashGstOff && cash.gstOffCents > 0;
   // Tom, 1 Oct: the day the money arrived; today in Melbourne by default.
   const [payDate, setPayDate] = useState(() => melbourneDate(new Date()));
 
@@ -280,11 +296,17 @@ export default function InvoiceDoc({
           {/* Tom, 3 Dec: a paid invoice said "Balance due $X" — its own total. With money
               received the total is the total, and the line under it is what is left. */}
           <div className="trow big"><span>{isFinal && totals.paidCents <= 0 ? "Balance due" : isFinal ? "This invoice — total inc GST" : "Total inc GST"}</span><b data-testid="doc-total">{fmt2(totals.totalIncCents)}</b></div>
-          {totals.paidCents > 0 && (
-            <>
-              <div className="trow"><span>Received</span><b>−{fmt2(totals.paidCents)}</b></div>
-              <div className="trow big" data-testid="doc-balance"><span>{totals.balanceCents <= 0 ? "Balance due — paid in full" : "Balance due"}</span><b>{fmt2(totals.balanceCents)}</b></div>
-            </>
+          {totals.creditCents > 0 && (
+            <div className="trow" data-testid="doc-cash-credit"><span>Cash price adjustment — GST taken off</span><b>−{fmt2(totals.creditCents)}</b></div>
+          )}
+          {totals.paidCents > 0 && <div className="trow"><span>Received</span><b>−{fmt2(totals.paidCents)}</b></div>}
+          {totals.writtenOffCents > 0 && (
+            <div className="trow" data-testid="doc-written-off"><span>Written off{writtenOffReason ? ` — ${writtenOffReason}` : ""}</span><b>−{fmt2(totals.writtenOffCents)}</b></div>
+          )}
+          {(totals.paidCents > 0 || totals.creditCents > 0 || totals.writtenOffCents > 0) && (
+            <div className="trow big" data-testid="doc-balance">
+              <span>{status === "written_off" ? "Balance due — written off" : totals.balanceCents <= 0 ? "Balance due — paid in full" : "Balance due"}</span><b>{fmt2(totals.balanceCents)}</b>
+            </div>
           )}
           {/* Deposit / progress: what the job still owes after this one (Tom, 1 Sep). */}
           {incAnchored && (
@@ -339,7 +361,7 @@ export default function InvoiceDoc({
               so money that arrived before the send never forces a send. */}
           <button className="mini" disabled={!["draft", "issued", "sent", "viewed", "partially_paid"].includes(status)}
             title={isDraft ? "Issues the invoice and records the payment — nothing is sent" : undefined}
-            onClick={() => { setPaySheet(true); setPayDollars((Math.max(totals.totalIncCents, 0) / 100).toFixed(2)); }}>
+            onClick={() => { setPaySheet(true); setPayDollars(((isDraft ? Math.max(totals.totalIncCents, 0) : totals.balanceCents) / 100).toFixed(2)); }}>
             Record payment
           </button>
           <Link className="mini cy" href={`/invoicing/job/${estimateId}`}>Request payment</Link>
@@ -380,10 +402,24 @@ export default function InvoiceDoc({
             Issue &amp; send…
           </button>
         ) : ["issued", "sent", "viewed", "partially_paid"].includes(status) ? (
-          <button className="btn ghost" disabled={busy} onClick={() => {
-            const reason = prompt("Void this invoice — what's the reason? (The number is burnt, not reused.)");
-            if (reason?.trim()) run(() => voidInvoiceAction({ invoiceId, estimateId, reason: reason.trim() }));
-          }}>Void…</button>
+          <>
+            <button className="btn ghost" disabled={busy} onClick={() => {
+              const reason = prompt("Void this invoice — what's the reason? (The number is burnt, not reused.)");
+              if (reason?.trim()) run(() => voidInvoiceAction({ invoiceId, estimateId, reason: reason.trim() }));
+            }}>Void…</button>
+            {/* Tom, 3 Dec: give up the UNPAID balance. Money already received stays paid. No undo. */}
+            {totals.balanceCents > 0 && (
+              <button className="btn ghost" disabled={busy} data-testid="write-off" onClick={() => {
+                const reason = prompt(`Write off the unpaid ${fmt2(totals.balanceCents)} on ${number ?? "this invoice"} — what's the reason?`)?.trim();
+                if (!reason) return;
+                if (reason.length < 3) { setFlash("Say why it is being written off — a few words at least."); return; }
+                const kept = totals.paidCents > 0 ? ` The ${fmt2(totals.paidCents)} already received stays as paid.` : "";
+                if (confirm(`Write off ${fmt2(totals.balanceCents)}? It will no longer be owed or chased, and it comes off this job's profit.${kept} This cannot be undone.`)) {
+                  run(() => writeOffInvoiceAction({ invoiceId, estimateId, reason }));
+                }
+              }}>Write off…</button>
+            )}
+          </>
         ) : (
           <span className="btn ghost" style={{ opacity: 0.6 }}>{STATUS_LABEL[status]}</span>
         )}
@@ -412,8 +448,19 @@ export default function InvoiceDoc({
             <button key={k} className={`pchip ${payMethod === k ? "on" : ""}`} onClick={() => setPayMethod(k)}>{label}</button>
           ))}
         </div>
+        {payMethod === "cash" && cash.gstOffCents > 0 && (
+          <label className="hint" style={{ display: "flex", gap: 8, alignItems: "flex-start", margin: "10px 0" }}>
+            <input type="checkbox" checked={cashGstOff} onChange={(e) => setCashGstOff(e.target.checked)} data-testid="cash-gst-off" style={{ width: "auto", marginTop: 2 }} />
+            <span>
+              <b>Cash price — take the GST off this invoice.</b>{" "}
+              {cashOn
+                ? <>Owing {fmt2(cash.balanceCents)}, less GST {fmt2(cash.gstOffCents)}: <b data-testid="cash-price-amount">{fmt2(cash.cashCents)}</b> in cash settles it. The invoice itself is not changed — the GST taken off is recorded beside it.</>
+                : <>Off: the cash is recorded against the full amount, GST included.</>}
+            </span>
+          </label>
+        )}
         <input type="number" inputMode="decimal" min={0.01} step="0.01" placeholder="Amount received (dollars)"
-          value={payDollars} onChange={(e) => setPayDollars(e.target.value)} />
+          value={cashOn ? (cash.cashCents / 100).toFixed(2) : payDollars} readOnly={cashOn} onChange={(e) => setPayDollars(e.target.value)} data-testid="record-amount" />
         <input type="text" placeholder="Reference (optional)" value={payRef} onChange={(e) => setPayRef(e.target.value)} />
         <label className="field-date">
           <span>Payment date</span>
@@ -422,10 +469,11 @@ export default function InvoiceDoc({
         </label>
         <div style={{ display: "flex", gap: 10, marginTop: 16 }}>
           <button className="btn ghost" onClick={() => setPaySheet(false)}>Cancel</button>
-          <button className="btn primary" disabled={busy || !(Number(payDollars) > 0) || !/^\d{4}-\d{2}-\d{2}$/.test(payDate)}
+          <button className="btn primary" disabled={busy || !(cashOn || Number(payDollars) > 0) || !/^\d{4}-\d{2}-\d{2}$/.test(payDate)} data-testid="record-submit"
             onClick={() => run(() => recordPaymentAction({
               invoiceId, estimateId, method: payMethod,
-              amountCents: Math.round(Number(payDollars) * 100), reference: payRef, receivedOn: payDate,
+              amountCents: cashOn ? cash.cashCents : Math.round(Number(payDollars) * 100), reference: payRef, receivedOn: payDate,
+              cashPrice: cashOn,
             }))}>
             Record
           </button>

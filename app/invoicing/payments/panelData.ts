@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { pctOfContract, type JobMoneyPage, type JobMoneyRow, type ContractorRow } from "@/lib/invoicing/jobMoney";
 import type { MatRow } from "@/lib/invoicing/materials";
-import { invoiceBalanceCents, invoiceIsOverdue, invoicePaidCents, melbourneToday, daysBetween } from "@/lib/invoicing/derive";
+import { invoiceBalanceCents, invoiceIsOverdue, invoicePaidCents, invoiceWrittenOffCents, melbourneToday, daysBetween } from "@/lib/invoicing/derive";
 import { jobProfit, type JobProfit } from "@/lib/invoicing/jobProfit";
 import { finalDraftIsStale } from "@/lib/invoicing/ledger";
 import { contractorVariationsCents } from "@/lib/workorder/contractorPay";
@@ -30,8 +30,13 @@ export type PanelInvoice = {
   balanceCents: number;
   dueOn: string | null;
   issuedOn: string | null;
-  /** over · need · sent · draft · paid · void — the card's colour, decided here. */
-  state: "over" | "need" | "sent" | "draft" | "paid" | "void";
+  /** over · need · sent · draft · paid · void · woff (unpaid balance written off) — the card's colour, decided here. */
+  state: "over" | "need" | "sent" | "draft" | "paid" | "void" | "woff";
+  /** What was given up when the invoice was written off, and why; 0 / null otherwise. */
+  writtenOffCents: number;
+  writtenOffReason: string | null;
+  /** The cash price adjustment on it — GST taken off for cash; 0 when none. */
+  creditCents: number;
   overdueDays: number | null;
   pctOfContract: number | null;
   views: number;
@@ -52,8 +57,13 @@ export type PanelJobCost = { id: string; description: string; category: string; 
 /** A material cost on the job with the fields its edit form changes (every row, matched or by hand). */
 export type PanelMaterialRow = { id: string; supplier: string; amountCents: number; invoiceDate: string | null; orderRef: string | null; movementId: string | null };
 
+/** Tom, 3 Dec 2026: one dated note on the job's money (job_money_notes) — `at` is when it was written. */
+export type PanelNote = { id: string; body: string; at: string };
+
 export type PanelData = {
   row: JobMoneyRow;
+  /** Every note on the job, newest first. */
+  notes: PanelNote[];
   /** Tom, 3 Dec: the customer's phone and email, so chasing a payment needs no trip to the estimate. */
   contact: { phone: string | null; email: string | null };
   /** The job's paint and materials orders, for moving a material cost or adding one by hand. */
@@ -81,14 +91,18 @@ export async function loadJobPanel(supabase: SupabaseClient, page: JobMoneyPage,
   if (!row) return null;
   const job = await loadJobMoney(supabase, estimateId);
   const woId = job.wo?.id ?? null;
-  const [costs, booked, chat, ordersRes, matLinksRes] = await Promise.all([
+  const [costs, booked, chat, ordersRes, matLinksRes, notesRes] = await Promise.all([
     woId ? loadJobCosts(supabase, woId) : Promise.resolve({ jobCosts: [], materials: [], expenses: [], loadError: null }),
     woId ? loadBookedLabour(supabase, woId) : Promise.resolve(null),
     supabase.from("estimate_messages").select("body").eq("estimate_id", estimateId).eq("direction", "staff").order("created_at", { ascending: false }).limit(1),
     // Tom, 22 Oct 2026: the job's orders and which order each material cost sits on (CostEdit).
     woId ? realOnly(supabase.from("movements").select("id, kind, title, status")).eq("work_order_id", woId).in("kind", ["paint", "materials"]).neq("status", "cancelled").order("created_at") : Promise.resolve({ data: [], error: null }),
     woId ? realOnly(supabase.from("material_costs").select("id, movement_id")).eq("work_order_id", woId) : Promise.resolve({ data: [], error: null }),
+    // Tom, 3 Dec 2026: the job's dated notes, newest first (staff-only by the table's policy).
+    supabase.from("job_money_notes").select("id, body, created_at").eq("estimate_id", estimateId).order("created_at", { ascending: false }).order("id").limit(200),
   ]);
+  if (notesRes.error) reportError(notesRes.error, { where: "loadJobPanel.notes" });
+  const notes: PanelNote[] = notesRes.error ? [] : ((notesRes.data ?? []) as { id: string; body: string; created_at: string }[]).map((n) => ({ id: n.id, body: n.body, at: n.created_at }));
   if (chat.error) reportError(chat.error, { where: "loadJobPanel.chat", bestEffort: true });
   const contactRow = job.estimate ?? null;
   const contact = { phone: contactRow?.contact_phone?.trim() || null, email: contactRow?.contact_email?.trim() || null };
@@ -109,13 +123,14 @@ export async function loadJobPanel(supabase: SupabaseClient, page: JobMoneyPage,
   }
 
   const invoices: PanelInvoice[] = job.invoices.map((inv) => {
-    const d = toDerive([inv])[0];
+    const d = toDerive([inv], job.creditNotes)[0];
     const balance = invoiceBalanceCents(d, derivePays);
     const over = invoiceIsOverdue(d, derivePays, now);
     const isDeposit = depositIds.has(inv.id);
     const pays = job.payments.filter((p) => p.invoice_id === inv.id);
     const state: PanelInvoice["state"] =
-      inv.status === "void" || inv.status === "written_off" ? "void"
+      inv.status === "void" ? "void"
+      : inv.status === "written_off" ? "woff"
       : balance <= 0 ? "paid"
       : over ? "over"
       : isDeposit && row.slots.deposit.tone === "need" ? "need"
@@ -125,6 +140,7 @@ export async function loadJobPanel(supabase: SupabaseClient, page: JobMoneyPage,
       paidCents: invoicePaidCents(d, derivePays), balanceCents: Math.max(0, balance), dueOn: inv.due_on, issuedOn: inv.issued_on, state,
       overdueDays: over && inv.due_on ? daysBetween(inv.due_on, today) : null,
       pctOfContract: pctOfContract(inv.total_inc_cents, row.contractCents),
+      writtenOffCents: invoiceWrittenOffCents(d, derivePays), writtenOffReason: inv.written_off_reason || null, creditCents: d.creditCents ?? 0,
       views: viewsById.get(inv.id) ?? 0, voidedReason: inv.voided_reason || null, chaseHold: inv.chase_hold_reason ?? null,
       cashNotSent: inv.status === "paid" && !sentIds.has(inv.id) && pays.some((p) => p.method === "cash" && p.status === "succeeded"),
       isDeposit,
@@ -141,6 +157,8 @@ export async function loadJobPanel(supabase: SupabaseClient, page: JobMoneyPage,
     : { projected: [], missingRate: [], workingDays: 0 };
   const profit = jobProfit({
     contractIncCents: row.contractCents,
+    // What was given up comes off the job's value; a cash price took only GST off (jobProfit.ts).
+    writtenOffCents: row.writtenOffCents, cashPriceCreditCents: row.cashPriceCreditCents, cashPriceReceivedCents: row.cashPriceReceivedCents,
     offerCents: Number(job.wo?.contractor_payment ?? 0) || 0,
     contractorVariationCents: contractorVariationsCents(job.variations),
     costs: costs.jobCosts.map((c) => ({
@@ -162,13 +180,14 @@ export async function loadJobPanel(supabase: SupabaseClient, page: JobMoneyPage,
   const jobCostRows: PanelJobCost[] = costs.jobCosts.map((c) => ({ id: c.id, description: c.description ?? "", category: c.category, amountExCents: c.amount_ex_cents, gstCents: c.gst_cents ?? 0, status: c.status }));
   const materialRows: PanelMaterialRow[] = costs.materials.map((m) => ({ id: m.id, supplier: m.supplier ?? "", amountCents: m.amount_cents, invoiceDate: m.invoice_date ?? null, orderRef: m.order_ref ?? null, movementId: materialOrder[m.id] ?? null }));
   return {
-    row, contact, invoices, orders, materialOrder, jobCostRows, materialRows,
+    row, notes, contact, invoices, orders, materialOrder, jobCostRows, materialRows,
     contractors: page.contractors.filter((c) => c.estimateId === estimateId),
     supplierInvoices: [...page.materials.toApprove, ...page.materials.toPay.flatMap((g) => g.rows), ...page.materials.paid].filter(onJob),
     profit, labourNote: missingRateNote(labour.missingRate), woId, woRef: job.wo?.wo_ref ?? null,
     lastMessage: ((chat.data ?? [])[0] as { body: string } | undefined)?.body ?? null,
     loadProblem: job.loadError?.headline ?? costs.loadError?.headline ?? booked?.loadError?.headline
       ?? (ordersRes.error ? `The job's orders could not be read: ${ordersRes.error.message}` : null)
-      ?? (matLinksRes.error ? `Which order each material sits on could not be read: ${matLinksRes.error.message}` : null),
+      ?? (matLinksRes.error ? `Which order each material sits on could not be read: ${matLinksRes.error.message}` : null)
+      ?? (notesRes.error ? `The notes on this job could not be read: ${notesRes.error.message}` : null),
   };
 }

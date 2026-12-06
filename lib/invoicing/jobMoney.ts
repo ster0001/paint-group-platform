@@ -9,6 +9,10 @@
  *
  *   · contract  = ledger.ts `adjustedContractCents` (accepted + approved variations)
  *   · paid      = Σ succeeded payments on the job's invoices (derive.ts)
+ *   · written off = Σ what each written-off invoice still owed (20270325) and
+ *     cash price  = Σ cash-price credit notes (20270326): both are settled
+ *                   without payment — off the balance, never "uninvoiced",
+ *                   never chased. The contract figure itself does not move.
  *   · overdue   = ledger.ts `isOverdue` — midday the day after the due date —
  *                 the same rule the chase sweep and the CRM work queue use
  *                 (Tom, 12 Oct 2026). There is no second urgency source.
@@ -20,8 +24,8 @@
 
 import { adjustedContractCents, type LedgerVariation } from "./ledger";
 import {
-  agedBucketsCents, ciAwaitsApproval, dashboardTiles, daysBetween, invoiceBalanceCents, invoiceIsOverdue, invoicePaidCents, melbourneToday,
-  type DeriveContractorInvoice, type DeriveInvoice, type DerivePayment,
+  CASH_PRICE_REASON, agedBucketsCents, ciAwaitsApproval, creditsByInvoice, dashboardTiles, daysBetween, invoiceBalanceCents, invoiceIsOverdue, invoicePaidCents, invoiceWrittenOffCents, melbourneToday,
+  type DeriveContractorInvoice, type DeriveCreditNote, type DeriveInvoice, type DerivePayment,
 } from "./derive";
 import { contractorInvoiceTone } from "./contractorInvoiceTone";
 import { LANES, laneFor, type Lane, type WoStage } from "@/lib/workorder/stages";
@@ -49,14 +53,50 @@ export type JobMoneyJob = {
   lastMessagedAt?: string | null;
   /** The job's work order, when it has one — costs and supplier documents hang off it. */
   workOrderId?: string | null;
+  /** work_orders.end_date (yyyy-mm-dd) — the day the job is booked to finish. */
+  endDate?: string | null;
+  /** Tom, 3 Dec 2026: the office's newest dated note on the job's money, and how many there are (job_money_notes). */
+  latestNote?: MoneyNote | null;
+  noteCount?: number;
 };
+
+/** A dated note as a row carries it: the words and when they were written (an ISO timestamp). */
+export type MoneyNote = { body: string; at: string };
 
 /** An invoice as the row needs it: the derive shape plus its number and when it was drafted. */
 export type JobMoneyInvoice = DeriveInvoice & {
   number: string | null; createdAt: string;
   /** Times the customer opened it (invoice_events `viewed`); 0 when unknown. */
   views?: number;
+  /** The cash-price part of `creditCents` (GST taken off for cash). Set by `withCreditNotes`. */
+  cashPriceCreditCents?: number;
+  /** The cash received with those credit notes — GST exclusive. Set by `withCreditNotes`. */
+  cashPriceReceivedCents?: number;
 };
+
+/**
+ * Lay the credit notes over the invoices they belong to: `creditCents` (what
+ * comes off the invoice), its cash-price part, and the cash received with it.
+ * The loader hands over rows; the adding up is here.
+ */
+export function withCreditNotes(
+  invoices: readonly JobMoneyInvoice[],
+  creditNotes: readonly DeriveCreditNote[],
+  payments: readonly DerivePayment[],
+): JobMoneyInvoice[] {
+  if (creditNotes.length === 0) return [...invoices];
+  const by = creditsByInvoice(creditNotes);
+  const cashPaymentIds = new Set(creditNotes.filter((c) => c.reason === CASH_PRICE_REASON && c.paymentId).map((c) => c.paymentId!));
+  const received = new Map<string, number>();
+  for (const p of payments) {
+    if (!p.id || p.status !== "succeeded" || !cashPaymentIds.has(p.id)) continue;
+    received.set(p.invoiceId, (received.get(p.invoiceId) ?? 0) + p.amountCents);
+  }
+  return invoices.map((i) => {
+    const c = by.get(i.id);
+    return c ? { ...i, creditCents: c.creditCents, cashPriceCreditCents: c.cashPriceCents, cashPriceReceivedCents: received.get(i.id) ?? 0 } : i;
+  });
+}
 
 /** Supplier documents (Step 6): the intake queue, job costs, material costs and vendor memory — lib/invoicing/materials.ts. */
 export type MaterialsInput = Omit<MaterialsRowsInput, "jobs">;
@@ -85,6 +125,8 @@ export type JobMoneyInput = {
   jobs: readonly JobMoneyJob[];
   invoices: readonly JobMoneyInvoice[];
   payments: readonly DerivePayment[];
+  /** Every credit note on those invoices (20270326: the cash price adjustment). */
+  creditNotes?: readonly DeriveCreditNote[];
   contractorInvoices: readonly JobMoneyCi[];
   materials: MaterialsInput;
   now: Date;
@@ -186,8 +228,15 @@ export type JobMoneyRow = {
   contractCents: number;
   variationsCents: number;
   paidCents: number;
+  /** Contract, less paid, less what was written off, less the cash price adjustments. */
   balanceCents: number;
-  /** Contract not on any visible invoice yet. */
+  /** Given up on written-off invoices: what each still owed (20270325). Never chased, never re-invoiced. */
+  writtenOffCents: number;
+  /** GST taken off for cash (cash-price credit notes, 20270326). */
+  cashPriceCreditCents: number;
+  /** The cash received at the cash price — GST exclusive (jobProfit reads it). */
+  cashPriceReceivedCents: number;
+  /** Contract not on any invoice yet (a written-off invoice still counts as invoiced). */
   uninvoicedCents: number;
   slots: Record<SlotKey, Slot>;
   next: NextAction | null;
@@ -205,7 +254,38 @@ export type JobMoneyRow = {
   lastMessagedDays: number | null;
   /** Leftover drafts hidden by rule (§6.1 $0 drafts, §6.2 deposit drafts beside a final). Never deleted. */
   hiddenDraftIds: string[];
+  /** The work order's booked finish day (yyyy-mm-dd); null when there is none. */
+  endDate: string | null;
+  /** Past its end date with contract money not yet raised — `pastEndToInvoice`. */
+  pastEnd: boolean;
+  /** Still owing on the job's visible DRAFT invoices — raised on paper, never sent. */
+  notSentCents: number;
+  /** The newest dated note on the job's money; null when there is none. */
+  latestNote: MoneyNote | null;
+  noteCount: number;
 };
+
+/**
+ * Tom, 3 Dec 2026: "any jobs that are past their end date are flagged in the
+ * calendar to be checked and invoiced". ONE rule, read by the Payments page,
+ * the Schedule and the work queue (`job_past_end_uninvoiced`):
+ *
+ *   · the work order's end date is before today (a Melbourne calendar day), and
+ *   · contract money is still on no invoice, or only on a draft — the final has
+ *     not been raised and sent.
+ *
+ * A job invoiced in full (every dollar on a sent invoice) or paid in full is
+ * never flagged, whatever its dates. The figures are the row's own; nothing
+ * about money is worked out again here.
+ */
+export function pastEndToInvoice(
+  job: { endDate: string | null; uninvoicedCents: number; draftCents: number; paidInFull: boolean },
+  today: string,
+): boolean {
+  if (!job.endDate || job.endDate >= today) return false;
+  if (job.paidInFull) return false;
+  return job.uninvoicedCents > 0 || job.draftCents > 0;
+}
 
 /** Booking confirmed through Walkthrough: a deposit not in on these is `need` (§4.1). */
 const NEED_LANES: ReadonlySet<Lane> = new Set(["booking_confirmed", "pre_start", "in_progress", "qa", "walkthrough"]);
@@ -276,8 +356,15 @@ export function jobMoneyRow(
 
   const contractCents = adjustedContractCents(job.acceptedTotalCents, job.variations);
   const paidCents = jobInvoices.reduce((s, i) => s + invoicePaidCents(i, payments), 0);
-  const balanceCents = contractCents - paidCents;
-  const uninvoicedCents = Math.max(0, contractCents - visible.reduce((s, i) => s + i.totalIncCents, 0));
+  // Settled without payment: the unpaid part of a written-off invoice, and GST taken off for cash.
+  const writtenOff = jobInvoices.filter((i) => i.status === "written_off");
+  const writtenOffCents = writtenOff.reduce((s, i) => s + invoiceWrittenOffCents(i, payments), 0);
+  const counted = jobInvoices.filter((i) => i.status !== "void");
+  const cashPriceCreditCents = counted.reduce((s, i) => s + (i.cashPriceCreditCents ?? 0), 0);
+  const cashPriceReceivedCents = counted.reduce((s, i) => s + (i.cashPriceReceivedCents ?? 0), 0);
+  const balanceCents = contractCents - paidCents - writtenOffCents - cashPriceCreditCents;
+  // A written-off invoice was invoiced: its amount never comes back as "still to invoice".
+  const uninvoicedCents = Math.max(0, contractCents - visible.reduce((s, i) => s + i.totalIncCents, 0) - writtenOff.reduce((s, i) => s + i.totalIncCents, 0));
 
   const stateOf = (inv: JobMoneyInvoice, slot: SlotKey): SlotState => {
     if (invoiceBalanceCents(inv, payments) <= 0) return "paid";
@@ -323,7 +410,7 @@ export function jobMoneyRow(
     }
     const empty = (state: SlotState, amountCents: number | null): Slot => ({ key, state, tone: state, amountCents, balanceCents: 0, dueOn: null, invoiceIds: [], lead: null });
     if (key === "deposit") {
-      if (visible.length > 0 || lane === "closed") return empty("none", null);
+      if (visible.length > 0 || writtenOff.length > 0 || lane === "closed") return empty("none", null);
       return NEED_LANES.has(lane) ? empty("noinv", null) : empty("later", null);
     }
     if (key === "final" && uninvoicedCents > 0) return empty(lane === "closed" ? "uninv" : "later", uninvoicedCents);
@@ -366,12 +453,21 @@ export function jobMoneyRow(
     : visible.some((i) => invoiceBalanceCents(i, payments) > 0) ? "waiting"
     : "nothing";
 
+  const paidInFull = section === "paid_in_full";
+  // What is still owing on visible drafts — money raised on paper but never sent.
+  const draftCents = visible.filter((i) => i.status === "draft").reduce((s, i) => s + Math.max(0, invoiceBalanceCents(i, payments)), 0);
+
   return {
+    endDate: job.endDate ?? null,
+    pastEnd: pastEndToInvoice({ endDate: job.endDate ?? null, uninvoicedCents, draftCents, paidInFull }, today),
+    latestNote: job.latestNote ?? null, noteCount: job.noteCount ?? 0,
+    notSentCents: draftCents,
     estimateId: job.estimateId, brand: job.brand ?? null, workOrderId: job.workOrderId ?? null, address: job.address, customer: job.customer, woRef: job.woRef, contractor: job.contractor,
     lane, startDate: job.startDate,
     startsInDays: job.startDate ? daysBetween(today, job.startDate) : null,
     underWay,
     contractCents, variationsCents: contractCents - job.acceptedTotalCents, paidCents, balanceCents, uninvoicedCents,
+    writtenOffCents, cashPriceCreditCents, cashPriceReceivedCents,
     slots, next, collectableCents,
     overdueCents: overdueInvs.reduce((s, i) => s + invoiceBalanceCents(i, payments), 0),
     overdueCount: overdueInvs.length,
@@ -483,23 +579,24 @@ export type JobMoneyPage = {
 export function jobMoneyPage(input: JobMoneyInput): JobMoneyPage {
   const { now, payments } = input;
   const today = melbourneToday(now);
+  const invoices = withCreditNotes(input.invoices, input.creditNotes ?? [], payments);
   const byJob = new Map<string, JobMoneyInvoice[]>();
-  for (const inv of input.invoices) {
+  for (const inv of invoices) {
     const list = byJob.get(inv.estimateId);
     if (list) list.push(inv); else byJob.set(inv.estimateId, [inv]);
   }
   const rows = input.jobs.map((j) => jobMoneyRow(j, byJob.get(j.estimateId) ?? [], payments, now, input.paymentTermsDays)).sort(compareRows);
   const active = rows.filter((r) => r.section !== "paid_in_full");
 
-  const tiles = dashboardTiles(input.invoices, payments, now);
+  const tiles = dashboardTiles(invoices, payments, now);
   const hiddenIds = new Set(rows.flatMap((r) => r.hiddenDraftIds));
   const jobIds = new Set(input.jobs.map((j) => j.estimateId));
-  const visibleDrafts = input.invoices.filter((i) => i.status === "draft" && !hiddenIds.has(i.id) && jobIds.has(i.estimateId));
+  const visibleDrafts = invoices.filter((i) => i.status === "draft" && !hiddenIds.has(i.id) && jobIds.has(i.estimateId));
   const customers: CustomersBlock = {
     outstandingCents: tiles.outstandingCents, outstandingCount: tiles.outstandingCount,
     overdueCents: tiles.overdueCents, overdueCount: tiles.overdueCount,
     notSentCents: visibleDrafts.reduce((s, i) => s + i.totalIncCents, 0), notSentCount: visibleDrafts.length,
-    aged: agedBar(agedBucketsCents(input.invoices, payments, now)),
+    aged: agedBar(agedBucketsCents(invoices, payments, now)),
   };
 
   let toApproveCents = 0, toApproveCount = 0, approvedToPayCents = 0, approvedToPayCount = 0, pastPayByCents = 0, pastPayByCount = 0;

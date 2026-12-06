@@ -900,16 +900,29 @@ export async function POST(request: Request) {
         // account, so a customer's second and third estimates never overwrite
         // where they originally came from — that is the whole point of first
         // touch. Best-effort: attribution never costs anyone their estimate.
+        // Tom, 3 Dec 2026: "can enquiry source automatically be updated from
+        // customers that use the wizard". A wizard enquiry with NO recorded
+        // arrival (no tag, no referrer, storage blocked) used to leave the
+        // account's lead source blank; it now records "direct". Same dedupe
+        // key, so an account that already has a first touch keeps it.
         const first = parsed.data.attribution?.first ?? null;
-        if (first) {
+        // Only the customer's own session falls back: a staff-run wizard (the
+        // office building it on the phone) says nothing about how the customer
+        // found us, so staff pick the source in the builder as before.
+        const touch = first
+          ? { at: first.at, source: first.source, detail: [first.detail, first.path].filter(Boolean).join(" · ").slice(0, 200) }
+          : actor.kind === "customer"
+            ? { at: new Date().toISOString(), source: "direct" as const, detail: "wizard, no referrer recorded" }
+            : null;
+        if (touch) {
           try {
             const args = buildEvent({
               type: "first_touch_recorded",
               accountId: linked.accountId,
               estimateId,
               source: "system",
-              occurredAt: first.at,
-              payload: { source: first.source, detail: [first.detail, first.path].filter(Boolean).join(" · ").slice(0, 200) },
+              occurredAt: touch.at,
+              payload: { source: touch.source, detail: touch.detail },
               dedupeKey: dedupeKey("first_touch", linked.accountId),
             });
             const logged = await db.rpc("crm_log_event", args);

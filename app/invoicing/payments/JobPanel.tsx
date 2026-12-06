@@ -6,7 +6,8 @@ import { Pills, Rail } from "./JobPieces";
 import { CiButtons, CostButtons, MatButtons, RowActions, type ActionSpec, type MatSpec } from "./ActionsClient";
 import { AddCostButton, InvoiceCardActions, MoneyInLinks, OpenChatButton, RedraftFinal, type CardSpec } from "./PanelClient";
 import { AddMaterialCostButton, EditJobCostButton, EditMaterialButton } from "./CostEdit";
-import { KIND_NAME, STAGE_NAME, actionSpec, money, plural, shortDate, startText } from "./labels";
+import { AddMoneyNote, DeleteMoneyNote } from "./MoneyNotes";
+import { KIND_NAME, PAST_END_TITLE, STAGE_NAME, actionSpec, money, noteDateLong, pastEndText, plural, shortDate, startText } from "./labels";
 import type { PanelData, PanelInvoice } from "./panelData";
 
 /**
@@ -35,6 +36,7 @@ function Tag({ i }: { i: PanelInvoice }) {
     case "need": return <span className="tag need">{i.status === "draft" ? "Not sent, deposit not in" : "Sent, deposit not in"}</span>;
     case "sent": return <span className="tag sent">Sent</span>;
     case "void": return <span className="tag">Void</span>;
+    case "woff": return <span className="tag" data-testid="tag-written-off">Written off</span>;
     default: return <span className="tag">Draft</span>;
   }
 }
@@ -60,6 +62,7 @@ function cardSpec(base: ActionSpec, d: PanelData, i: PanelInvoice, today: string
 
 function InvoiceCard({ d, i, base, today, termsDays }: { d: PanelData; i: PanelInvoice; base: ActionSpec; today: string; termsDays: number }) {
   const meta = i.state === "void" ? `Void${i.voidedReason ? ` — ${i.voidedReason}` : ""}.`
+    : i.state === "woff" ? `Written off ${money(i.writtenOffCents)}${i.writtenOffReason ? ` — ${i.writtenOffReason}` : ""}.${i.paidCents > 0 ? ` ${money(i.paidCents)} was received and stays paid.` : ""}`
     : i.status === "draft" ? `Not sent yet.${i.paidCents > 0 ? ` ${money(i.balanceCents)} still to pay.` : ""}`
     : i.balanceCents > 0 ? `${i.views ? `Opened ${plural(i.views, "time")}.` : "Not opened yet."}${i.paidCents > 0 ? ` ${money(i.balanceCents)} still to pay.` : ""}`
     : "";
@@ -83,6 +86,7 @@ function InvoiceCard({ d, i, base, today, termsDays }: { d: PanelData; i: PanelI
       {meta ? <div className="meta">{meta}</div> : null}
       {i.staleFinal ? <div className="cashnote" data-testid="stale-final">This draft was worked out before an earlier invoice on the job was issued, so it charges too much. <RedraftFinal estimateId={d.row.estimateId} /></div> : null}
       {i.cashNotSent ? <div className="cashnote">Paid in cash, so this invoice was not sent to the customer. It stays here as our record of the sale.</div> : null}
+      {i.creditCents > 0 ? <div className="cashnote" data-testid="cash-price-note">Cash price: {money(i.creditCents)} GST was taken off this invoice. The invoice itself is unchanged.</div> : null}
       {i.payments.map((p) => (
         <div className="pay" key={p.id} style={p.status === "succeeded" ? undefined : { color: "var(--mute)", textDecoration: "line-through" }}>
           <span><span className="tick">{p.status === "succeeded" ? "✓" : "↺"}</span>{p.status === "succeeded" ? "Paid" : p.status === "reversed" ? "Undone" : p.status} by {METHOD[p.method] ?? p.method}{p.paidOn ? `, ${shortDate(p.paidOn)}` : ""}</span>
@@ -158,6 +162,7 @@ export function JobPanel({ d, tab, tabHref, closeHref, closeLabel, today, termsD
       </div>
       <div className="db">
         {d.loadProblem ? <div className="note">{d.loadProblem}</div> : null}
+        {pastEndText(r) ? <div className="note" title={PAST_END_TITLE} data-testid="past-end-panel">{pastEndText(r)}.</div> : null}
         <div className="stagebox">
           <div className="trk-h"><b>{STAGE_NAME[r.lane]}{r.lane === "pre_start" || r.lane === "booking_confirmed" ? `, ${startText(r).toLowerCase()}` : ""}</b><span>{r.section === "paid_in_full" ? "Paid in full" : ""}</span></div>
           <Rail row={r} />
@@ -169,6 +174,29 @@ export function JobPanel({ d, tab, tabHref, closeHref, closeLabel, today, termsD
           <div><small>Paid</small><b style={{ color: "var(--green-t)" }}>{money(r.paidCents)}</b></div>
           <div><small>Still owing</small><b style={{ color: still > 0 ? "var(--orange-t)" : "var(--green-t)" }}>{money(Math.max(0, still))}</b></div>
         </div>
+        {/* Tom, 3 Dec 2026: every dated note on the job's money, newest first. Append-only; ✕ is for a mistake. */}
+        <div className="notes" data-testid="money-notes-panel">
+          <h3>Notes</h3>
+          {d.notes.length ? (
+            <ul>
+              {d.notes.map((n) => (
+                <li key={n.id} data-testid="money-note-item">
+                  <time dateTime={n.at}>{noteDateLong(n.at)}</time><span className="t">{n.body}</span>
+                  <DeleteMoneyNote id={n.id} estimateId={r.estimateId} />
+                </li>
+              ))}
+            </ul>
+          ) : <p className="none">No notes on this job yet.</p>}
+          <AddMoneyNote estimateId={r.estimateId} label="+ Add a note" />
+        </div>
+        {r.writtenOffCents > 0 || r.cashPriceCreditCents > 0 ? (
+          <div className="settled" data-testid="money-settled">
+            {r.writtenOffCents > 0 ? <span data-testid="money-written-off">Written off {money(r.writtenOffCents)}</span> : null}
+            {r.writtenOffCents > 0 && r.cashPriceCreditCents > 0 ? " · " : null}
+            {r.cashPriceCreditCents > 0 ? <span data-testid="money-cash-price">Cash price adjustment −{money(r.cashPriceCreditCents)} (GST taken off)</span> : null}
+            {" — not owed, and already taken off Still owing."}
+          </div>
+        ) : null}
         <div className="tabs">
           <Link className={tab === "in" ? "on" : undefined} href={tabHref("in")}>Money in</Link>
           <Link className={tab === "out" ? "on" : undefined} href={tabHref("out")}>Money out and profit</Link>
@@ -233,7 +261,9 @@ export function JobPanel({ d, tab, tabHref, closeHref, closeLabel, today, termsD
             ) : null}
             <CostRows d={d} />
             {d.woId ? <div style={{ marginTop: 12, display: "flex", gap: 8, flexWrap: "wrap" }}><AddCostButton estimateId={r.estimateId} woId={d.woId} startOpen={startAddCost} /><AddMaterialCostButton estimateId={r.estimateId} woId={d.woId} orders={d.orders} /></div> : null}
-            <p className="fine">Figures are the costs recorded in the platform today. Job value including GST is {money(r.contractCents)}.</p>
+            <p className="fine">Figures are the costs recorded in the platform today. Job value including GST is {money(r.contractCents)}.
+              {r.writtenOffCents > 0 ? ` ${money(r.writtenOffCents)} of it was written off and is not in the job value above.` : ""}
+              {r.cashPriceCreditCents > 0 ? ` ${money(r.cashPriceCreditCents)} of GST was taken off for cash; the cash received counts in full.` : ""}</p>
           </>
         )}
       </div>

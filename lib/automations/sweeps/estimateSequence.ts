@@ -29,6 +29,7 @@ import { loadEstimateStages, type StageEstimateRow } from "@/lib/crm/estimateSta
 import { realOnly } from "@/lib/demo/scope";
 import { forBrand, loadBrandWording } from "@/lib/messaging/brandWording";
 import { reportError } from "@/lib/monitoring/report";
+import { chasingStopped } from "@/lib/estimate/officeMark";
 
 export type EstimateSequenceResult = { candidates: number; due: number; sent: Record<EstimateStepKey | "estimate_expiry_warning", number>; skipped: number; error?: string };
 
@@ -41,6 +42,8 @@ type Row = StageEstimateRow & {
   brand: string | null; share_token: string | null;
   sent_snapshot: { contactName?: string; contactEmail?: string; jobAddress?: string } | null;
   declined_reason: string | null;
+  /** Tom, 3 Dec 2026: the office mark (20270324) — 'not_interested' ends the sequence for this estimate. */
+  office_mark: string | null;
   contact_name: string | null; contact_email: string | null; contact_phone: string | null;
 };
 
@@ -60,7 +63,7 @@ export async function runEstimateSequenceSweep(db: SupabaseClient, now = new Dat
     const since = new Date(now.getTime() - LOOKBACK_DAYS * 86_400_000).toISOString();
     const declinedSince = new Date(now.getTime() - DECLINED_LOOKBACK_DAYS * 86_400_000).toISOString();
     const { data, error } = await realOnly(db.from("estimates")
-      .select("id, title, status, created_at, sent_at, valid_until, accepted_at, declined_at, declined_reason, account_id, brand, share_token, sent_snapshot, contact_name:builder_state->contact->>name, contact_email:builder_state->contact->>email, contact_phone:builder_state->contact->>phone"))
+      .select("id, title, status, created_at, sent_at, valid_until, accepted_at, declined_at, declined_reason, office_mark, account_id, brand, share_token, sent_snapshot, contact_name:builder_state->contact->>name, contact_email:builder_state->contact->>email, contact_phone:builder_state->contact->>phone"))
       .in("status", ["sent", "expired", "declined"]).not("share_token", "is", null)
       .or(`sent_at.gte.${since},declined_at.gte.${declinedSince}`).order("sent_at", { ascending: false }).limit(500);
     if (error) throw error;
@@ -74,7 +77,9 @@ export async function runEstimateSequenceSweep(db: SupabaseClient, now = new Dat
       if (lostErr) throw lostErr;
       for (const a of (lostRows ?? []) as { id: string }[]) lost.add(a.id);
     }
-    const rows = fetched.filter((r) => !r.account_id || !lost.has(r.account_id));
+    // Tom, 3 Dec: an estimate the office marked "Not interested" is a job we do not want —
+    // no follow-up goes out about it. The customer is told nothing; the status does not move.
+    const rows = fetched.filter((r) => !chasingStopped(r.office_mark) && (!r.account_id || !lost.has(r.account_id)));
     out.candidates = rows.length;
     if (rows.length === 0) return out;
 

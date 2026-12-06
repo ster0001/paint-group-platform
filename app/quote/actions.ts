@@ -417,6 +417,24 @@ export async function setReportingExcludedAction(raw: unknown): Promise<{ ok: tr
   return { ok: true, excludedAt: v.data.excluded ? new Date().toISOString() : null };
 }
 
+/**
+ * Tom, 3 Dec 2026: "Online estimate (quote without a visit)" — the tick in the
+ * builder's Job settings card. The column is server-owned; the one writer is
+ * the staff-only definer RPC `estimate_set_online` (20270322).
+ */
+const onlineEstimateInput = z.object({ estimateId: z.string().uuid(), online: z.boolean() });
+
+export async function setOnlineEstimateAction(raw: unknown): Promise<{ ok: true; online: boolean } | { ok: false; error: string }> {
+  const v = onlineEstimateInput.safeParse(raw);
+  if (!v.success) return { ok: false, error: "That request did not make sense." };
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("estimate_set_online", { p_estimate_id: v.data.estimateId, p_online: v.data.online });
+  if (error) { reportError(error, { where: "quote.setOnlineEstimate" }); return { ok: false, error: "Could not save that — try again." }; }
+  if (data !== "ok") return { ok: false, error: data === "error:not_staff" ? "Staff only." : "That estimate could not be found." };
+  revalidatePath("/estimates");
+  return { ok: true, online: v.data.online };
+}
+
 // ---------------------------------------------------------------------------
 // Tom, 4 Oct 2026: the Contact modal's search bar. Runs on the server under
 // the staff session (contacts RLS is the authority) because the table now
