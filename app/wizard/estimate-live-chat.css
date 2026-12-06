@@ -1,0 +1,56 @@
+/*
+ * The estimate's live chat on the wizard (EstimateLiveChat.tsx). Rendered on
+ * <body> through a portal, so it carries its own palette and takes nothing
+ * from `.wz`. Bottom RIGHT: the wizard's own "talk to us" door is in the
+ * header (or bottom left on the old shell), and the phone's sticky bar owns
+ * the bottom edge — the bubble sits above it.
+ */
+.elc {
+  --elc-accent: #0e7c86; --elc-on: #fff; --elc-line: #d9dee3; --elc-muted: #5d6871;
+  --elc-text: #16202a; --elc-bg: #fff; --elc-raised: #f3f5f7;
+  position: fixed; right: 14px; bottom: 96px; z-index: 46;
+  display: flex; flex-direction: column; align-items: flex-end; gap: 10px;
+  font-family: var(--font-sans, "Switzer", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif); color: var(--elc-text);
+}
+.elc-bubble {
+  position: relative; display: inline-flex; align-items: center; gap: 8px; padding: 11px 16px; border-radius: 999px;
+  border: 1px solid rgba(0, 0, 0, .08); background: var(--elc-accent); color: var(--elc-on);
+  font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; box-shadow: 0 8px 24px rgba(0, 0, 0, .22);
+}
+.elc-bubble:focus-visible, .elc-teaser:focus-visible, .elc-x:focus-visible { outline: 3px solid #16202a; outline-offset: 2px; }
+.elc-badge {
+  position: absolute; top: -6px; right: -6px; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px;
+  background: #b3261e; color: #fff; font-size: 11px; font-weight: 700; display: grid; place-items: center;
+}
+.elc-teaser {
+  max-width: min(300px, calc(100vw - 28px)); text-align: left; display: flex; flex-direction: column; gap: 3px;
+  padding: 10px 12px; border-radius: 14px 14px 4px 14px; border: 1px solid var(--elc-line); background: var(--elc-bg); color: var(--elc-text);
+  font: inherit; font-size: 14px; line-height: 1.4; cursor: pointer; box-shadow: 0 8px 24px rgba(0, 0, 0, .18);
+}
+.elc-teaser-body { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.elc-who { font-size: 10.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--elc-muted); }
+.elc-panel {
+  width: min(360px, calc(100vw - 28px)); height: min(460px, calc(100vh - 200px)); display: flex; flex-direction: column;
+  background: var(--elc-bg); border: 1px solid var(--elc-line); border-radius: 16px; overflow: hidden; box-shadow: 0 16px 48px rgba(0, 0, 0, .28);
+}
+.elc-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--elc-line); font-size: 14px; }
+.elc-x { background: none; border: 1px solid var(--elc-line); color: var(--elc-muted); border-radius: 8px; padding: 2px 10px; cursor: pointer; font: inherit; }
+.elc-log { flex: 1; overflow: auto; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+.elc-msg { max-width: 88%; padding: 8px 11px; border-radius: 12px; font-size: 14px; line-height: 1.45; display: flex; flex-direction: column; gap: 2px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.elc-msg.me { align-self: flex-end; background: var(--elc-accent); color: var(--elc-on); }
+.elc-msg.me .elc-who { color: rgba(255, 255, 255, .8); }
+.elc-msg.them { align-self: flex-start; background: var(--elc-raised); border: 1px solid var(--elc-line); }
+.elc-note, .elc-err { font-size: 13px; color: var(--elc-muted); margin: 0; }
+.elc-err { color: #b3261e; }
+.elc-input { display: flex; gap: 8px; padding: 10px; border-top: 1px solid var(--elc-line); }
+/* 16px: a smaller input makes iOS zoom the page when it takes focus. */
+.elc-input input { flex: 1; min-width: 0; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--elc-line); background: #fff; color: var(--elc-text); font: inherit; font-size: 16px; }
+.elc-input button { padding: 10px 14px; border-radius: 10px; border: 0; background: var(--elc-accent); color: var(--elc-on); font: inherit; font-weight: 700; cursor: pointer; }
+.elc-input button:disabled { opacity: .5; cursor: default; }
+@media (max-width: 720px) {
+  .elc { bottom: 104px; right: 12px; }
+  .elc.open { bottom: 12px; }
+  .elc.open .elc-bubble { display: none; }
+  .elc-panel { height: min(520px, calc(100dvh - 24px)); }
+}
+@media print { .elc { display: none; } }

@@ -124,10 +124,13 @@ test.describe("Ask a question opens the chat pop-up; the staff dock never leaves
     await pop.getByPlaceholder("Type your message…").fill(`Sunday question ${run}`);
     await pop.getByRole("button", { name: "Send message" }).click();
     await expect(pop.locator(".chatrow.mine .chatbody").last()).toContainText(`Sunday question ${run}`);
+    // The page's note — or, when the SERVER's clock is out of hours too (this suite runs at any hour), the
+    // "we are offline" line the server stored on the thread instead (Tom, 6 Dec 2026). Never both, never neither.
     const note = pop.getByTestId("chat-after-hours");
-    await expect(note).toBeVisible();
-    await expect(note).toContainText("we've received your message");
-    await expect(note).toContainText("Monday to Friday, 8am to 5pm");
+    const stored = pop.locator(".chatrow.theirs .chatbody", { hasText: "We are offline right now" });
+    await expect(note.or(stored).first()).toBeVisible();
+    expect((await note.count()) + (await stored.count())).toBe(1);
+    await expect(note.or(stored).first()).toContainText("Monday to Friday, 8am to 5pm");
   });
 
   test("8:15 on a Monday is office hours now (Tom, 12 Nov 2026: 8 to 5) — no after-hours note", async ({ page }) => {

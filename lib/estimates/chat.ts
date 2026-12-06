@@ -5,6 +5,7 @@ import { renderTemplate } from "@/lib/messaging/config";
 import { siteUrl } from "@/lib/invoicing/pdf";
 import { reportError } from "@/lib/monitoring/report";
 import { officeOpenAt, OFFICE_HOURS_LINE } from "@/lib/messaging/officeHours";
+import { offlineReply } from "./autoChat";
 
 /**
  * A customer's message on their estimate chat (Tom, 20 Sep 2026): "all
@@ -22,7 +23,11 @@ import { officeOpenAt, OFFICE_HOURS_LINE } from "@/lib/messaging/officeHours";
  *    box (the dock pops up regardless), out of hours the Text box as well.
  * Best-effort after step 1: an alert failure never loses the message.
  */
-export type CustomerChatOutcome = { status: "ok" | "not_found" | "empty"; afterHours: boolean };
+export type CustomerChatOutcome = {
+  status: "ok" | "not_found" | "empty"; afterHours: boolean;
+  /** Tom, 6 Dec 2026: the "we are offline" line is on the thread (now or already), so the page need not add its own note. */
+  offlineReplied: boolean;
+};
 
 type Est = { id: string; title: string | null; builder_state: { contact?: { name?: string | null } } | null; sent_snapshot: { jobAddress?: string; contactName?: string } | null };
 
@@ -30,10 +35,27 @@ export async function postCustomerChatMessage(service: SupabaseClient, input: { 
   const afterHours = !officeOpenAt(now);
   const { data: status, error } = await service.rpc("post_estimate_message_by_token", { p_token: input.token, p_body: input.body });
   if (error) throw error;
-  if (status !== "ok") return { status: status === "not_found" ? "not_found" : "empty", afterHours };
+  if (status !== "ok") return { status: status === "not_found" ? "not_found" : "empty", afterHours, offlineReplied: false };
 
   await alertOfficeOfCustomerChat(service, { by: "share_token", value: input.token }, now);
-  return { status: "ok", afterHours };
+  // Tom, 6 Dec 2026: "if they respond and we are offline, still send a notification email, but send them an
+  // auto response saying we are offline". The alert above is that email; this is the line they read.
+  let offlineReplied = false;
+  if (afterHours) {
+    try {
+      const { data, error: estErr } = await service.from("estimates").select("id, brand, builder_state, lead_snapshot").eq("share_token", input.token).maybeSingle();
+      if (estErr) throw estErr;
+      const e = data as { id: string; brand: string | null; builder_state: { contact?: { name?: string | null } } | null; lead_snapshot: { firstName?: string } | null } | null;
+      if (e) {
+        const firstName = (e.lead_snapshot?.firstName || (e.builder_state?.contact?.name ?? "").trim().split(/\s+/)[0] || "").trim();
+        const r = await offlineReply(service, { estimateId: e.id, firstName, brand: e.brand === "painthome" ? "painthome" : "paintgroup" });
+        offlineReplied = r === "sent" || r === "already";
+      }
+    } catch (e) {
+      reportError(e, { where: "postCustomerChatMessage.offlineReply", bestEffort: true });
+    }
+  }
+  return { status: "ok", afterHours, offlineReplied };
 }
 
 /**

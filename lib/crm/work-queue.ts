@@ -1,3 +1,4 @@
+import { AUTO_VIA } from "@/lib/estimates/autoChatRules";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { inSlices as sliceRead, type SliceError } from "@/lib/supabase/inSlices";
 import { isQuiet } from "./states";
@@ -3521,7 +3522,7 @@ export async function buildWorkQueue(supabase: SupabaseClient, now = new Date())
   // A change request is answered by a staff reply in that estimate's thread.
   const crRows = ((changeReqs.error ? [] : changeReqs.data) ?? []) as unknown as ChangeRequestRow[];
   const crEstimateIds = [...new Set(crRows.map((r) => r.estimate_id))];
-  const staffReplies = await inSlices(crEstimateIds, (ids) => supabase.from("estimate_messages").select("estimate_id, created_at").eq("direction", "staff").in("estimate_id", ids).gte("created_at", since90d).limit(ids.length * 5));
+  const staffReplies = await inSlices(crEstimateIds, (ids) => supabase.from("estimate_messages").select("estimate_id, created_at").eq("direction", "staff").neq("via", AUTO_VIA).in("estimate_id", ids).gte("created_at", since90d).limit(ids.length * 5));
 
   // Callback items need the later call attempts and the names — two more
   // bounded reads, only when there are callbacks to judge.

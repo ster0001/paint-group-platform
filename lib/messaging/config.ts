@@ -252,6 +252,13 @@ export type MessagingSettings = {
   officeVisitRequestBody: string;
   officeCallRequestSubject: string;
   officeCallRequestBody: string;
+  /** Tom, 6 Dec 2026: a customer gave their details in the wizard and was shown a range — email AND text, at any hour. */
+  officeLeadDetailsSubject: string;
+  officeLeadDetailsBody: string;
+  /** Tom, 6 Dec 2026: the line put on the chat the moment the range shows, in the estimator's name. Blank = the default. */
+  leadRangeWelcomeChat: string;
+  /** Tom, 6 Dec 2026: the stored reply to a customer who writes on the chat while the office is closed. */
+  estimateChatOfflineReply: string;
   /** E1 (17 Nov 2026): a visit done and no estimate sent after two days. */
   officeEstimateOverdueSubject: string;
   officeEstimateOverdueBody: string;
@@ -677,6 +684,10 @@ export const DEFAULT_MESSAGING: MessagingSettings = {
   officeVisitRequestBody: "Visit request from {{first_name}}, {{address}}, {{zone}}. Reply by {{due}}.",
   officeCallRequestSubject: "Call request — {{first_name}}, {{address}}{{hours_tag}}",
   officeCallRequestBody: "{{first_name}} asked for a call about {{address}} ({{range}}). Phone {{phone}}. Log the call: {{link}}",
+  officeLeadDetailsSubject: "New online enquiry — {{first_name}}, {{address}}",
+  officeLeadDetailsBody: "{{first_name}} has just given their details online and been shown a range of {{range}} for {{address}}. Phone {{phone}}, email {{email}}. They may still be on the page — open the estimate and use its chat to talk to them: {{link}}",
+  leadRangeWelcomeChat: "Hi {{first_name}}, you can get a more detailed range on your quote with just a few clicks — just press {{button}}. Let me know if you need any help or have any questions.",
+  estimateChatOfflineReply: "Thanks for your message. We are offline right now (our hours are {{hours}}) — we have it and will reply to you soon.",
   officeEstimateOverdueSubject: "Estimate overdue — {{address}}",
   officeEstimateOverdueBody: "{{address}} visited {{days}} days ago, estimate not sent. Open: {{link}}",
   // E2–E7, Appendix A. E5 has no {earliest_start} (nothing on the server knows the next free start), so
@@ -868,6 +879,8 @@ export const TEMPLATE_PLACEHOLDERS = [
 ] as const;
 
 export type TemplateVars = {
+  /** Automatic chat lines (Tom, 6 Dec 2026): the range screen's button, the office hours in words, the estimator, the lead's contact. */
+  button?: string; hours?: string;
   /** Lead L11 (17 Nov 2026): a visit's time window, "10:00 am and 11:00 am". */
   window?: string;
   /** Standards messages: the version number being confirmed. */

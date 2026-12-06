@@ -1,3 +1,4 @@
+import { AUTO_VIA } from "@/lib/estimates/autoChatRules";
 import { NextResponse } from "next/server";
 import { agentActor, agentDb, displayText } from "@/lib/agent/session";
 import { SupabaseAgentStore } from "@/lib/agent/store-supabase";
@@ -82,7 +83,7 @@ export async function GET() {
 async function estimateChatRows(db: NonNullable<ReturnType<typeof agentDb>>, since: string, userId: string): Promise<InboxRow[]> {
   void userId;
   type M = { id: string; estimate_id: string; direction: "customer" | "staff"; body: string; created_at: string };
-  const { data: recent, error: mErr } = await db.from("estimate_messages").select("id, estimate_id, direction, body, created_at").gte("created_at", since).order("created_at", { ascending: false }).limit(400);
+  const { data: recent, error: mErr } = await db.from("estimate_messages").select("id, estimate_id, direction, body, created_at").neq("via", AUTO_VIA).gte("created_at", since).order("created_at", { ascending: false }).limit(400);
   if (mErr) throw mErr;
   const msgs = (recent ?? []) as M[];
   const withCustomer = new Set(msgs.filter((m) => m.direction === "customer").map((m) => m.estimate_id));
@@ -154,7 +155,7 @@ async function requestAlertRows(db: NonNullable<ReturnType<typeof agentDb>>, alr
   if (ids.length === 0) return [];
   const [ests, replies, answers] = await Promise.all([
     db.from("estimates").select("id, title, account_id, builder_state, lead_snapshot, accounts(name, phone)").in("id", ids),
-    db.from("estimate_messages").select("estimate_id, created_at").eq("direction", "staff").in("estimate_id", ids).gte("created_at", since),
+    db.from("estimate_messages").select("estimate_id, created_at").eq("direction", "staff").neq("via", AUTO_VIA).in("estimate_id", ids).gte("created_at", since),
     db.from("crm_events").select("type, estimate_id, occurred_at, payload").in("type", ANSWERS).in("estimate_id", ids).gte("occurred_at", since),
   ]);
   if (ests.error) throw ests.error;

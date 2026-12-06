@@ -32,6 +32,8 @@ export const STAFF_EVENTS = [
   { key: "office_lead_help",           label: "Customer needs help (L9)",  short: "Help", byHours: true },
   { key: "office_visit_request",       label: "Visit request (L10)",       short: "Visit req", byHours: true },
   { key: "office_call_request",        label: "Call request (L13)",        short: "Call req", byHours: true },
+  /** Tom, 6 Dec 2026: a customer gave their details in the wizard and saw a range. NOT by the hours — Email and Text both go at any time. */
+  { key: "office_lead_details",        label: "New online enquiry — details given", short: "New enquiry" },
   /** E1 (17 Nov 2026): a visit done two days ago and no estimate sent. Sent in office hours only, by each person's ticks. */
   { key: "office_estimate_overdue",    label: "Estimate overdue after a visit (E1)", short: "Overdue" },
   /** Tom, 9 Oct 2026: a painter wrote in a project's Messages box (PC Command). Optional — the PC work item is the record. */

@@ -16,6 +16,7 @@
  * has no email configured); a STOP or a failed send leaves no message the
  * customer was never told about.
  */
+import { AUTO_VIA } from "@/lib/estimates/autoChatRules";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { automationByKey } from "../registry";
 import { emailHeldForNoAccount, outcomeWord, sendAutomation } from "../dispatch";
@@ -76,7 +77,7 @@ export async function runLeadSequenceSweep(db: SupabaseClient, now = new Date())
       db.from("wizard_drafts").select(STAGE_DRAFT_COLUMNS).in("estimate_id", ids),
       // Every lead key's claims, switched on or not: an L2 sent before L2 was switched off still marks its own chat row.
       db.from("automation_claims").select("automation_key, entity_id, claimed_at").in("automation_key", LEAD_STEPS.map((s) => s.key)).in("entity_id", ids),
-      db.from("estimate_messages").select("estimate_id, direction, created_at").in("estimate_id", ids).order("created_at"),
+      db.from("estimate_messages").select("estimate_id, direction, created_at").in("estimate_id", ids).neq("via", AUTO_VIA).order("created_at"),
       // L10: office days skip the Settings holidays, and {{due}} is the open request's reply-by.
       db.from("settings").select("value").eq("key", BOOKING_RULES_KEY).maybeSingle(),
       db.from("visit_requests").select("estimate_id, due_at, created_at").in("estimate_id", ids).is("answered_at", null).order("created_at", { ascending: false }),

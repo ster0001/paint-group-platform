@@ -8,6 +8,8 @@ import { quoteStageV10On } from "@/lib/wizard/ui-flags";
 import { getCompanyContact } from "@/lib/portal/data";
 import Wordmark from "@/app/wizard/Wordmark";
 import QuoteStage from "./QuoteStage";
+import { BRAND_DEFAULTS } from "@/lib/marketing/brand";
+import EstimateLiveChat from "@/app/wizard/EstimateLiveChat";
 import { quoteNumber } from "@/lib/quote/quote";
 import { loadExteriorTypicals } from "@/lib/wizard/exterior-typicals-db";
 import type { ExteriorV2 } from "@/lib/wizard/state";
@@ -50,7 +52,7 @@ export default async function QuoteStagePage({ searchParams }: { searchParams: P
 
   const { data: estimate, error } = await db
     .from("estimates")
-    .select("id, status, source, created_by, requires_site_check, builder_state, account_id, brand, created_at")
+    .select("id, status, source, created_by, requires_site_check, builder_state, account_id, brand, created_at, share_token")
     .eq("id", id)
     .maybeSingle();
   if (error) return <Holding line="We couldn't open that estimate just now — please try again shortly." />;
@@ -84,6 +86,7 @@ export default async function QuoteStagePage({ searchParams }: { searchParams: P
   };
   const createdAt = (estimate as { created_at?: string }).created_at;
   const quoteDate = new Intl.DateTimeFormat("en-AU", { day: "numeric", month: "short", year: "numeric", timeZone: "Australia/Melbourne" }).format(createdAt ? new Date(createdAt) : new Date());
+  const chatToken = actor.kind === "customer" ? ((estimate as { share_token?: string | null }).share_token ?? null) : null;
   return (
     <div className="wz">
       <QuoteStage
@@ -113,6 +116,8 @@ export default async function QuoteStagePage({ searchParams }: { searchParams: P
         quoteDate={quoteDate}
         holdDays={bundle.holdDays}
       />
+      {/* Tom, 6 Dec 2026: the estimate's own chat, live while they work through the cards — the customer's, never a staff preview's. */}
+      {chatToken && <EstimateLiveChat token={chatToken} brandName={BRAND_DEFAULTS[brand].name} staffName={bundle.estimator?.name?.trim().split(/\s+/)[0] || null} />}
     </div>
   );
 }

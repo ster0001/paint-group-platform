@@ -76,6 +76,7 @@ import { brandFor } from "@/lib/marketing/brand";
 import { breakpointNow, markScopeFromGate, sendWizardEvent, stepCompletedBy } from "@/lib/wizard/wizardEvents";
 import { countInBackground, countLead } from "@/lib/marketing/success";
 import ChatWidget from "./ChatWidget";
+import EstimateLiveChat from "./EstimateLiveChat";
 import WizardHeader from "./WizardHeader";
 import { UI_FLAGS } from "@/lib/wizard/ui-flags";
 import { confirmAssistantFields, confirmAssistantStep } from "@/lib/wizard/describe";
@@ -2012,6 +2013,10 @@ export default function WizardApp({ roomTypes, substrates, mode = "internal", pr
           chat={UI_FLAGS.chatInHeader ? <ChatWidget ready place="header" brandName={brandName} /> : undefined}
           onSaveBook={() => setBookOpen(true)}
         />}
+        {/* Tom, 6 Dec 2026: the estimate's own chat, live on the range — the welcome line and anything the office types. */}
+        {isCustomer && (reveal.payload as { chatToken?: string }).chatToken && (
+          <EstimateLiveChat token={(reveal.payload as { chatToken?: string }).chatToken!} brandName={brandName} staffName={(reveal.payload.estimator?.name ?? estimatorName)?.trim().split(/\s+/)[0] || null} />
+        )}
         <SaveAndBookSheet
           open={bookOpen}
           onClose={() => setBookOpen(false)}

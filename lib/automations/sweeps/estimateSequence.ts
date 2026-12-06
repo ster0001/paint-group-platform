@@ -11,6 +11,7 @@
  * The chat steps are a message on the estimate's own chat in the estimator's
  * name, with the email that carries it (R1), written only when the email went.
  */
+import { AUTO_VIA } from "@/lib/estimates/autoChatRules";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { automationByKey } from "../registry";
 import { outcomeWord, sendAutomation } from "../dispatch";
@@ -86,7 +87,7 @@ export async function runEstimateSequenceSweep(db: SupabaseClient, now = new Dat
     const ids = rows.map((r) => r.id);
     const [claims, chat] = await Promise.all([
       db.from("automation_claims").select("automation_key, entity_id, claimed_at").in("automation_key", [...ESTIMATE_STEPS.map((s) => s.key), "estimate_expiry_warning"]).in("entity_id", ids),
-      db.from("estimate_messages").select("estimate_id, direction, created_at").in("estimate_id", ids).order("created_at"),
+      db.from("estimate_messages").select("estimate_id, direction, created_at").in("estimate_id", ids).neq("via", AUTO_VIA).order("created_at"),
     ]);
     if (claims.error) throw claims.error;
     if (chat.error) throw chat.error;
