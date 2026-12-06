@@ -46,6 +46,8 @@ describe("Paint Home (docs/briefs/paint-home.md §3) — the third audience, by 
     expect(resolveAudience("www.painthome.com.au:443", "/", D).audience).toBe("painthome");
     expect(resolveAudience("painthome.com.au", "/work/x", D)).toEqual({ audience: "painthome", redirect: null, rewrite: null });
     expect(resolveAudience("painthome.com.au", "/estimate", D).audience).toBe("painthome");
+    // Search Console's ownership file (public/, 6 Dec 2026) is served as it is: no legacy redirect, no rewrite.
+    expect(resolveAudience("painthome.com.au", "/googlee99f103535a0d5cc.html", D)).toEqual({ audience: "painthome", redirect: null, rewrite: null });
     // the route's own files are served where Next put them
     expect(resolveAudience("painthome.com.au", "/painthome/opengraph-image", D)).toEqual({ audience: "painthome", redirect: null, rewrite: null });
     // /painthome on the host itself has one canonical form, the root
