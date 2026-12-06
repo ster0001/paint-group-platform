@@ -24,6 +24,11 @@ Nothing. The chat works on the link we sent you, signed in or not.
 - **Paint Group** (or the person's name) — our replies, on the left.
 - **Amber note** — the office is closed right now; your message is safe and will be answered when we open.
 
+## While you are still getting your price
+Once your price range is on the screen, a **Chat** button sits at the bottom right. A short hello from your estimator is already there. If we write to you while you are working through the questions, the button shows a number and the first lines of the message — tap it to read and answer without leaving the page.
+
+If you write to us outside office hours (Monday to Friday, 8am to 5pm), a line in the chat tells you we are offline. We have your message and will reply when we are open.
+
 ## If something goes wrong
 - **"That didn't go through."** Check your connection and press Send again; nothing is lost from the box.
 - **No reply yet.** In office hours we aim to answer the same day. Outside them, the note tells you when we're back. You can always call the number on the estimate.
