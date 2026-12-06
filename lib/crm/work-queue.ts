@@ -2069,6 +2069,15 @@ export function suppressQuiet(items: WorkItem[], quietAccountIds: Set<string>): 
   return items.filter((i) => !i.accountId || !quietAccountIds.has(i.accountId) || i.kind === "delay_ended");
 }
 
+/** Tom, 3 Dec: "anything marked as lost to auto delete follow ups from the system".
+ *  A lost customer's chase cards go — the reminder, the quiet quote, the lapsed
+ *  estimate. Anything THEY start (a message, a callback request, a new wizard
+ *  session) still shows: lost means we stopped chasing, not that we stopped listening. */
+export const LOST_DROPS: ReadonlySet<WorkItemKind> = new Set<WorkItemKind>(["followup_due", "snooze_expired", "estimate_lapsed"]);
+export function suppressLost(items: WorkItem[], lostAccountIds: Set<string>): WorkItem[] {
+  return items.filter((i) => !i.accountId || !lostAccountIds.has(i.accountId) || !LOST_DROPS.has(i.kind));
+}
+
 // ---- the loader ------------------------------------------------------------
 
 
@@ -3542,10 +3551,12 @@ export async function buildWorkQueue(supabase: SupabaseClient, now = new Date())
   // lookup by id, never a scan of every non-active account.
   const rawAccountIds = [...new Set(raw.map((i) => i.accountId).filter((x): x is string => !!x))];
   const quietIds = new Set<string>();
+  const lostIds = new Set<string>();
   const ownerOf = new Map<string, string | null>();
   const accs = await inSlices(rawAccountIds, (ids) => supabase.from("accounts").select("id, relationship_state, state_until, owner_id").in("id", ids));
   for (const a of accs as Array<{ id: string; relationship_state: string; state_until: string | null; owner_id: string | null }>) {
     if (isQuiet(a.relationship_state, a.state_until, now)) quietIds.add(a.id);
+    if (a.relationship_state === "lost") lostIds.add(a.id);
     ownerOf.set(a.id, a.owner_id ?? null);
   }
   for (const i of raw) if (i.accountId) i.ownerId = ownerOf.get(i.accountId) ?? null;
@@ -3556,7 +3567,7 @@ export async function buildWorkQueue(supabase: SupabaseClient, now = new Date())
 
   // The CRM's queue: Today, the badge, the dashboard. PC-homed kinds are built
   // (their keys are what dismissals hang off) and then handed to PC Command.
-  return assembleQueue(crmItems(suppressQuiet(raw, quietIds)), dismissals, now, truncated);
+  return assembleQueue(crmItems(suppressLost(suppressQuiet(raw, quietIds), lostIds)), dismissals, now, truncated);
 }
 
 // ---- C7b: the estimates page's view of the queue ----------------------------

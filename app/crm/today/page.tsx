@@ -7,6 +7,7 @@ import { createClient } from "@/lib/supabase/server";
 import { rememberBadge } from "@/lib/crm/badgeCache";
 import { FILTER_GROUPS, GROUP_OF_KIND, groupByAccount, scopeItems, type FilterGroup, type WorkItem } from "@/lib/crm/work-queue";
 import DismissControl from "./DismissControl";
+import ClearReminder from "../ClearReminder";
 import LogSheet from "../LogSheet";
 import DroppedThisWeek from "./DroppedThisWeek";
 
@@ -199,6 +200,9 @@ export default async function TodayPage({ searchParams }: {
                         <span className="qsrc">{KIND_TAG[r.kind]}</span>{r.title}
                         <Link href={r.action.href} className="qgo" style={{ marginLeft: 8 }}>{r.action.label} →</Link>
                         <DismissControl itemKey={r.key} accountId={r.accountId} oneTap={oneTapFor(r.kind)} />
+                        {r.kind === "snooze_expired" && r.accountId && (
+                          <ClearReminder accountId={r.accountId} which={r.key.endsWith(":snooze") ? "snooze" : "reminder"} />
+                        )}
                       </span>
                     ))}
                     <span className="qact">
@@ -208,6 +212,9 @@ export default async function TodayPage({ searchParams }: {
                       )}
                       {item.accountId && <LogSheet accountId={item.accountId} />}
                       <DismissControl itemKey={item.key} accountId={item.accountId} oneTap={oneTapFor(item.kind)} />
+                      {item.kind === "snooze_expired" && item.accountId && (
+                        <ClearReminder accountId={item.accountId} which={item.key.endsWith(":snooze") ? "snooze" : "reminder"} />
+                      )}
                     </span>
                   </span>
                   <span className={`qw mono ${item.bucket === "overdue" ? "bad" : ""}`}>{ago(item.since)}</span>

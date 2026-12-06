@@ -3744,7 +3744,11 @@ function SurfacePicker({
   const [folder, setFolder] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const surfaceSearchRef = useFocusIfMouse<HTMLInputElement>();
-  const folders = useMemo(() => Object.keys(subGroups).sort(), [subGroups]);
+  // Tom, 3 Dec: Walls is the top-left tile; the rest stay alphabetical.
+  const folders = useMemo(() => Object.keys(subGroups).sort((a, b) => {
+    const wa = /^walls?$/i.test(a.trim()) ? 0 : 1, wb = /^walls?$/i.test(b.trim()) ? 0 : 1;
+    return wa - wb || a.localeCompare(b);
+  }), [subGroups]);
   const q = query.trim().toLowerCase();
   const searchHits = q
     ? Object.entries(subGroups).flatMap(([sub, items]) =>

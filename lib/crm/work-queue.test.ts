@@ -10,6 +10,7 @@ import {
   type InboundMessageRow,
   buildDelayEndedItems,
   suppressQuiet,
+  suppressLost,
   type DelayedAccountRow,
   buildQuietQuoteItems, type QuietQuoteRow, estimatesPageItems, estimatesWorkQueueItems, buildHoursPendingItems, answeredByAcceptance,
   buildEstimateAfterVisitItems, type VisitDoneRow, GROUP_OF_KIND,
@@ -313,6 +314,19 @@ describe("delay_ended + quiet states (CRM v2 P4)", () => {
     const other: WorkItem = { ...ended, key: "x", kind: "followup_due" };
     const kept = suppressQuiet([ended, other], new Set(["acc1"]));
     expect(kept.map((i) => i.kind)).toEqual(["delay_ended"]);
+  });
+});
+
+describe("suppressLost — Tom, 3 Dec: lost removes the follow-ups", () => {
+  const base = { key: "k", accountId: "acc1" } as unknown as WorkItem;
+  const of = (kind: WorkItem["kind"], accountId = "acc1"): WorkItem => ({ ...base, key: kind + accountId, kind, accountId });
+  it("drops the reminder, the quiet quote and the lapsed estimate of a lost customer", () => {
+    const kept = suppressLost([of("snooze_expired"), of("followup_due"), of("estimate_lapsed")], new Set(["acc1"]));
+    expect(kept).toEqual([]);
+  });
+  it("keeps what the customer starts, and everybody else's follow-ups", () => {
+    const kept = suppressLost([of("message_unanswered"), of("callback_requested"), of("followup_due", "acc2")], new Set(["acc1"]));
+    expect(kept.map((i) => i.kind)).toEqual(["message_unanswered", "callback_requested", "followup_due"]);
   });
 });
 

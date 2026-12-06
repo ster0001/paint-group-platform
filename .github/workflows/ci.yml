@@ -340,6 +340,10 @@ jobs:
           # Throwaway, runner-only: the abandon-sweep journey calls the cron
           # route, which needs SOME shared secret. Never a real one here.
           CRON_SECRET: e2e-runner-cron-secret
+          # Throwaway, runner-only (1 Dec 2026): the text-reply journey signs its webhook post the way
+          # Twilio does, and the route refuses an unsigned one. With no account SID or sender set,
+          # nothing can be SENT with it (lib/messaging/send.ts smsConfigured needs all three).
+          TWILIO_AUTH_TOKEN: e2e-runner-signing-only
           NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.E2E_SUPABASE_URL }}
           NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.E2E_SUPABASE_ANON_KEY }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.E2E_SERVICE_ROLE_KEY }}
@@ -389,6 +393,7 @@ jobs:
             e2e/estimates-list.spec.ts \
             e2e/estimate-signed-pdf.spec.ts e2e/pc-close-off.spec.ts e2e/pc-quiet-site.spec.ts \
             e2e/revision-signed-taken-out.spec.ts \
+            e2e/tom-batch-3dec.spec.ts e2e/crm-desk-check-close.spec.ts \
             e2e/marketing/painthome-gtm.spec.ts e2e/marketing/site-chat-lead.spec.ts \
             e2e/marketing/painthome-seo.spec.ts e2e/marketing/painthome-launch.spec.ts
 

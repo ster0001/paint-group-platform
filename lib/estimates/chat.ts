@@ -32,15 +32,27 @@ export async function postCustomerChatMessage(service: SupabaseClient, input: { 
   if (error) throw error;
   if (status !== "ok") return { status: status === "not_found" ? "not_found" : "empty", afterHours };
 
+  await alertOfficeOfCustomerChat(service, { by: "share_token", value: input.token }, now);
+  return { status: "ok", afterHours };
+}
+
+/**
+ * Step 2 above, on its own: tell the office about the newest customer line on
+ * an estimate's chat. Shared by the page's chat box and a customer's TEXT reply
+ * routed onto the chat (app/api/sms/inbound — Tom, 1 Dec 2026), so a reply by
+ * text is announced exactly as a typed one. One alert per chat row
+ * (notifyStaff's claim), reported and never thrown.
+ */
+export async function alertOfficeOfCustomerChat(service: SupabaseClient, which: { by: "share_token" | "id"; value: string; viaText?: boolean }, now = new Date()): Promise<void> {
   try {
-    const { data: estRow, error: estErr } = await service.from("estimates").select("id, title, builder_state, sent_snapshot").eq("share_token", input.token).maybeSingle();
+    const { data: estRow, error: estErr } = await service.from("estimates").select("id, title, builder_state, sent_snapshot").eq(which.by, which.value).maybeSingle();
     if (estErr) throw estErr;
     const est = estRow as Est | null;
-    if (!est) return { status: "ok", afterHours };
+    if (!est) return;
     const { data: last, error: lastErr } = await service.from("estimate_messages").select("id, body").eq("estimate_id", est.id).eq("direction", "customer").order("created_at", { ascending: false }).limit(1).maybeSingle();
     if (lastErr) throw lastErr;
     const msg = last as { id: string; body: string } | null;
-    if (!msg) return { status: "ok", afterHours };
+    if (!msg) return;
 
     const customer = (est.sent_snapshot?.contactName || est.builder_state?.contact?.name || "A customer").trim();
     const job = (est.sent_snapshot?.jobAddress || est.title || "their estimate").trim();
@@ -51,7 +63,8 @@ export async function postCustomerChatMessage(service: SupabaseClient, input: { 
     const vars = {
       customer, job, message: msg.body,
       hours_tag: !route.inHours ? " (after hours)" : "",
-      hours_line: !route.inHours ? `\n\nSent outside office hours (${OFFICE_HOURS_LINE}); they have been told we will reply when open.` : "",
+      // A typed message gets the closed note on the page; a text reply gets nothing back, so the line does not claim it.
+      hours_line: !route.inHours ? `\n\nSent outside office hours (${OFFICE_HOURS_LINE})${which.viaText ? "." : "; they have been told we will reply when open."}` : "",
     };
     // Nobody routed → the office address, inside notifyStaff since 18 Nov 2026 (every office alert, not only this one).
     await notifyStaff(service, {
@@ -66,7 +79,6 @@ export async function postCustomerChatMessage(service: SupabaseClient, input: { 
       estimateId: est.id,
     });
   } catch (e) {
-    reportError(e, { where: "postCustomerChatMessage.alert", bestEffort: true });
+    reportError(e, { where: "alertOfficeOfCustomerChat", bestEffort: true });
   }
-  return { status: "ok", afterHours };
 }

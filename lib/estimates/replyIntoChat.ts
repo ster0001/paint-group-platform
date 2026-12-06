@@ -13,7 +13,12 @@ import { realOnly } from "@/lib/demo/scope";
  *     that message was about an estimate, the reply goes on its chat;
  *   · SMS — a text has no token, so it goes on the estimate of the LAST text
  *     we sent that number about an estimate, within SMS_REPLY_WINDOW_DAYS.
- *     Older than that, or never about an estimate: it stays a CRM message.
+ *     Tom, 1 Dec 2026: "if a customer replies to a text message it sends it
+ *     back in our chat box instead of in the CRM" — so with no such text the
+ *     reply goes on the NEWEST estimate of the customer that mobile belongs
+ *     to, and failing that on the estimate of the last text we ever sent the
+ *     number about one. Only a mobile with no estimate at all stays a CRM
+ *     message (there is no chat to put it on).
  * The CRM row is written first by the route (the record); this only adds the
  * chat row (`estimate_message_from_reply`, migration 20270314), once per
  * CRM message however often the provider retries.
@@ -51,19 +56,46 @@ export function smsAddressForms(e164: string): string[] {
   return [...forms];
 }
 
-/** Find the estimate for an inbound text from `e164`. Null when none is certain enough. */
-export async function estimateForSmsReply(db: SupabaseClient, e164: string, now = new Date()): Promise<{ estimateId: string | null; error: string | null }> {
-  const since = new Date(now.getTime() - SMS_REPLY_WINDOW_DAYS * 86_400_000).toISOString();
+type AccountEstimate = { id: string; created_at: string };
+/**
+ * Where a text reply goes, in order of certainty: the estimate we texted them
+ * about inside the window; else the newest estimate of the customer the mobile
+ * belongs to; else the estimate of the last text we ever sent about one.
+ */
+export function pickSmsReplyTarget(texts: readonly OutboundSms[], accountEstimates: readonly AccountEstimate[], now: Date): string | null {
+  const recent = pickSmsReplyEstimate(texts, now);
+  if (recent) return recent;
+  const newest = [...accountEstimates].sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))[0];
+  if (newest) return newest.id;
+  const ever = texts
+    .filter((r) => r.estimate_id && Date.parse(r.occurred_at) <= now.getTime())
+    .sort((a, b) => Date.parse(b.occurred_at) - Date.parse(a.occurred_at))[0];
+  return ever?.estimate_id ?? null;
+}
+
+/**
+ * Find the estimate for an inbound text from `e164`; `accountIds` are the
+ * customers that mobile matched. Null when the number has no estimate at all.
+ */
+export async function estimateForSmsReply(db: SupabaseClient, e164: string, accountIds: readonly string[] = [], now = new Date()): Promise<{ estimateId: string | null; error: string | null }> {
   // The demo wall: a demo job's texts never decide where a real reply goes.
   const { data, error } = await realOnly(db.from("messages").select("estimate_id, occurred_at"))
     .eq("channel", "sms").eq("direction", "out")
     .in("to_address", smsAddressForms(e164))
     .not("estimate_id", "is", null)
-    .gte("occurred_at", since)
     .order("occurred_at", { ascending: false })
     .limit(20);
   if (error) return { estimateId: null, error: error.message };
-  return { estimateId: pickSmsReplyEstimate((data ?? []) as OutboundSms[], now), error: null };
+  const texts = (data ?? []) as OutboundSms[];
+  const recent = pickSmsReplyEstimate(texts, now);
+  if (recent || accountIds.length === 0) return { estimateId: recent ?? pickSmsReplyTarget(texts, [], now), error: null };
+  const { data: ests, error: estErr } = await realOnly(db.from("estimates").select("id, created_at"))
+    .in("account_id", [...accountIds])
+    .order("created_at", { ascending: false })
+    .limit(1);
+  // The older text is still an answer when the customer's estimates cannot be read.
+  if (estErr) return { estimateId: pickSmsReplyTarget(texts, [], now), error: estErr.message };
+  return { estimateId: pickSmsReplyTarget(texts, (ests ?? []) as AccountEstimate[], now), error: null };
 }
 
 /** Post the reply on the estimate chat. Reported, never thrown: the CRM row already holds the reply. */

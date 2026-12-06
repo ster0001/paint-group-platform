@@ -10,7 +10,7 @@ No new env.
 
 1. **Today (items 1, 2, 14, 15).** Every card: a plain title, a sentence saying what happened, then a BLUE button that
    does the thing ("Answer the chat", "Chase", "Reply", "Decide"…), the customer's phone as a tap-to-call chip, a Log
-   button, "Not this one". A live-chat handoff reads "*Name* wants to talk to a person — They asked in the website
+   button, "Stop follow-up". A live-chat handoff reads "*Name* wants to talk to a person — They asked in the website
    chat (…) and are waiting right now — open the chat and answer them." (was "…is waiting for a person — Claim").
    Click Log on a card near the bottom or the right edge: the box opens fully in view (it used to be clipped by the
    card and could open off-screen).

@@ -45,6 +45,12 @@ function readVolume(): number {
 
 function readSeen(): Record<string, string> { try { return JSON.parse(window.localStorage.getItem(SEEN_KEY) ?? "{}"); } catch { return {}; } }
 function writeSeen(v: Record<string, string>) { try { window.localStorage.setItem(SEEN_KEY, JSON.stringify(v)); } catch { /* fine */ } }
+// Tom, 3 Dec: "not to keep reopening if we don't respond to a message". A customer line
+// pops the dock open and chimes ONCE. Minimising it is an answer: the badge stays until the
+// row is read, but the same line never reopens the dock on the next 12 s poll.
+const ANNOUNCED_KEY = "pg-dock-announced"; // conversationId → last customer line id that already popped + chimed
+function readAnnounced(): Record<string, string> { try { return JSON.parse(window.localStorage.getItem(ANNOUNCED_KEY) ?? "{}"); } catch { return {}; } }
+function writeAnnounced(v: Record<string, string>) { try { window.localStorage.setItem(ANNOUNCED_KEY, JSON.stringify(v)); } catch { /* fine */ } }
 
 /** A short two-note chime from the Web Audio API — no file to host, no
  *  autoplay download; browsers allow it once the person has clicked anything. */
@@ -82,6 +88,7 @@ export default function StaffChatDock() {
   const [volume, setVolume] = useState(DEFAULT_VOLUME);
   const volumeRef = useRef(DEFAULT_VOLUME);
   const seenRef = useRef<Record<string, string>>({});
+  const announcedRef = useRef<Record<string, string>>({});
   const firstLoad = useRef(true);
   // Payments → Message (Step 4): a thread opened from elsewhere, with a draft. The
   // row is synthesised when the thread isn't in the inbox (no recent customer line).
@@ -91,6 +98,7 @@ export default function StaffChatDock() {
   // keeps state changes out of effect bodies; a server render has no storage).
   useEffect(() => {
     seenRef.current = readSeen();
+    announcedRef.current = readAnnounced();
     const t = setTimeout(() => {
       try { setOpen(window.localStorage.getItem(OPEN_KEY) === "1"); setSound(window.localStorage.getItem(SOUND_KEY) !== "off"); setVolume(readVolume()); } catch { /* fine */ }
     }, 0);
@@ -104,15 +112,26 @@ export default function StaffChatDock() {
       const j = (await res.json()) as { rows?: Row[] };
       const next = j.rows ?? [];
       setRows(next);
-      // A customer line this browser hasn't seen → badge, pop open, chime.
+      // A customer line this browser hasn't seen → badge; the first time it shows → pop open, chime.
       const fresh = new Set<string>();
+      let unannounced = false;
+      const announced = { ...announcedRef.current };
       for (const r of next) {
         if (r.lastRole !== "user") continue;
-        if (seenRef.current[r.conversationId] !== r.lastId) fresh.add(r.conversationId);
+        if (seenRef.current[r.conversationId] === r.lastId) continue;
+        fresh.add(r.conversationId);
+        if (announced[r.conversationId] !== r.lastId) { announced[r.conversationId] = r.lastId; unannounced = true; }
       }
       setUnseen(fresh);
-      if (fresh.size > 0) {
-        setOpen(true);
+      // Once per customer line: an unread line that already popped stays a badge on the pill.
+      if (unannounced) {
+        announcedRef.current = announced; writeAnnounced(announced);
+        // Tom, 3 Dec: with the bell off the dock neither chimes nor pops open — the
+        // red count on the pill is the only sign. Another person may be the one answering.
+        // The pop is REMEMBERED (as a tap on the pill would be): it stays open on the next
+        // page until somebody minimises it. Unremembered, it opened on the page the line
+        // arrived on and was gone after one navigation, with nothing left to reopen it.
+        if (sound) { setOpen(true); try { window.localStorage.setItem(OPEN_KEY, "1"); } catch { /* fine */ } }
         // Quiet on the very first load only when nothing is new; a customer
         // already waiting when the page opens still deserves the chime.
         if (sound) chime(volumeRef.current);
@@ -197,7 +216,7 @@ export default function StaffChatDock() {
                 <b>Customer chats</b>
                 <span className="dk-sub">{waitingCount ? `${waitingCount} waiting for a person` : rows.length ? "Live" : "Nothing open"}</span>
                 <span className="dk-vol" title="Chime volume">
-                  <button type="button" className="dk-sound" onClick={toggleSound} title={sound ? "Mute the chime" : "Chime on a new message"} data-testid="dock-sound">{sound ? "🔔" : "🔕"}</button>
+                  <button type="button" className="dk-sound" onClick={toggleSound} title={sound ? "Turn off the chime and the pop-up" : "Chime and pop up on a new message"} data-testid="dock-sound">{sound ? "🔔" : "🔕"}</button>
                   <input type="range" min={0} max={100} step={5} value={sound ? volume : 0} disabled={!sound}
                     onChange={(e) => setVolumeAndKeep(Number(e.target.value))}
                     onMouseUp={() => { if (sound) chime(volumeRef.current); }}
