@@ -128,7 +128,10 @@ export default function StaffChatDock() {
         announcedRef.current = announced; writeAnnounced(announced);
         // Tom, 3 Dec: with the bell off the dock neither chimes nor pops open — the
         // red count on the pill is the only sign. Another person may be the one answering.
-        if (sound) setOpen(true);
+        // The pop is REMEMBERED (as a tap on the pill would be): it stays open on the next
+        // page until somebody minimises it. Unremembered, it opened on the page the line
+        // arrived on and was gone after one navigation, with nothing left to reopen it.
+        if (sound) { setOpen(true); try { window.localStorage.setItem(OPEN_KEY, "1"); } catch { /* fine */ } }
         // Quiet on the very first load only when nothing is new; a customer
         // already waiting when the page opens still deserves the chime.
         if (sound) chime(volumeRef.current);
