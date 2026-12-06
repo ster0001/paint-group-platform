@@ -5,6 +5,7 @@ import { ESTIMATE_STAGE_LABEL } from "@/lib/crm/estimateStage";
 import { stageStrip, wizardPath } from "@/lib/estimate/estimateBar";
 import { stageAge } from "@/lib/estimate/pipeline";
 import { formatEstimateNumber } from "@/lib/estimate/number";
+import { officeMarkOf, OFFICE_MARK_LABEL } from "@/lib/estimate/officeMark";
 
 /**
  * Estimates tab session 6 (brief §4.6): the bar above an estimate — which
@@ -16,9 +17,14 @@ import { formatEstimateNumber } from "@/lib/estimate/number";
 const stepName = (k: string) => k.replace(/[_-]+/g, " ").replace(/^\w/, (c) => c.toUpperCase());
 const secs = (s: number) => (s < 90 ? `${s}s` : `${Math.round(s / 60)} min`);
 
-export default async function EstimateFunnelBar({ supabase, estimateId, number, brand, source }: {
+export default async function EstimateFunnelBar({ supabase, estimateId, number, brand, source, onlineEstimate = false, officeMark = null }: {
   supabase: SupabaseClient; estimateId: string; number: number | null; brand: string | null; source: string | null;
+  /** Tom, 3 Dec 2026: a quote without a visit (the tick in Job settings); the chip sits beside the brand pill. */
+  onlineEstimate?: boolean;
+  /** Tom, 3 Dec 2026: the office mark, read-only here — it is set from the estimates list. */
+  officeMark?: string | null;
 }) {
+  const mark = officeMarkOf(officeMark);
   const now = new Date();
   const [stage, views, draft] = await Promise.all([
     loadEstimateStage(supabase, estimateId, now),
@@ -36,6 +42,8 @@ export default async function EstimateFunnelBar({ supabase, estimateId, number, 
       <div className="rounded-lg border border-gray-200 bg-white px-4 py-3 text-sm">
         <div className="flex flex-wrap items-center gap-2">
           <BrandPill brand={brand} always />
+          {onlineEstimate && <span className="rounded-full border border-violet-300 bg-violet-50 px-2 py-0.5 text-[11px] font-semibold text-violet-800" data-testid="estimate-bar-online">Online estimate</span>}
+          {mark && <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold text-white ${mark === "estimate_booked" ? "bg-emerald-600" : "bg-gray-500"}`} data-testid="estimate-bar-office-mark" data-mark={mark}>{OFFICE_MARK_LABEL[mark]}</span>}
           {number != null && <span className="font-mono text-xs text-gray-500">#{formatEstimateNumber(number)}</span>}
           <span className="text-xs text-gray-500" data-testid="estimate-bar-source">{fromWizard ? "From the wizard" : "Built by staff"}</span>
           {viewCount != null && viewCount > 0 && <span className="rounded-full border border-cyan-300 px-2 py-0.5 text-[11px] font-semibold text-cyan-800" data-testid="estimate-bar-viewed">Viewed {viewCount}×</span>}

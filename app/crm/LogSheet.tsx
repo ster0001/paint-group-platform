@@ -30,7 +30,7 @@ const localDay = (offsetDays: number) => {
 };
 
 const PRESETS: Array<{ key: string; label: string; day: () => string | null }> = [
-  { key: "none", label: "No reminder", day: () => null },
+  { key: "none", label: "No follow-up date", day: () => null },
   { key: "tomorrow", label: "Tomorrow", day: () => localDay(1) },
   { key: "3d", label: "3 days", day: () => localDay(3) },
   { key: "week", label: "Next week", day: () => localDay(7) },

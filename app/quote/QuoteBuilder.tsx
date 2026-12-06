@@ -48,7 +48,7 @@ import type { WoStage } from "@/lib/workorder/stages";
 import { finishFromModifier } from "@/lib/workorder/finish";
 import { conditionExtraHours } from "@/lib/workorder/conditionAllowance";
 import OfferPanel from "./OfferPanel";
-import { linkEstimateAccountAction, replyToEstimateChatAction, sendEstimateAction, setReportingExcludedAction, type DeliveryOutcome, addAcceptedOptionAction } from "./actions";
+import { linkEstimateAccountAction, replyToEstimateChatAction, sendEstimateAction, setReportingExcludedAction, setOnlineEstimateAction, type DeliveryOutcome, addAcceptedOptionAction } from "./actions";
 import SendDialog, { type SendDelivery } from "./SendDialog";
 import { LEAD_SOURCE_OPTIONS, LEAD_SOURCE_REQUIRED, isLeadSource, type LeadSource } from "@/lib/estimate/leadSource";
 import { reviewGate, REVIEW_GATE_CENTS, type AiDeferred } from "@/lib/estimate/reviewGate";
@@ -303,7 +303,7 @@ export default function QuoteBuilder({
   settings: Setting[];
   lineItems: LineItemRef[];
   areaNames: AreaNameRef[];
-  initial: { id: string | null; number?: number | null; title: string | null; builder_state: unknown; share_token?: string | null; status?: string | null; sent_at?: string | null; viewed_at?: string | null; accepted_at?: string | null; accepted_name?: string | null; accepted_signature?: string | null; valid_until?: string | null; presentation_id?: string | null; lead_source?: string | null; sent_snapshot?: unknown; selected_options?: string[] | null; reporting_excluded_at?: string | null; reporting_excluded_reason?: string | null } | null;
+  initial: { id: string | null; number?: number | null; title: string | null; builder_state: unknown; share_token?: string | null; status?: string | null; sent_at?: string | null; viewed_at?: string | null; accepted_at?: string | null; accepted_name?: string | null; accepted_signature?: string | null; valid_until?: string | null; presentation_id?: string | null; lead_source?: string | null; sent_snapshot?: unknown; selected_options?: string[] | null; reporting_excluded_at?: string | null; reporting_excluded_reason?: string | null; online_estimate?: boolean | null } | null;
   company: CompanyProfile;
   inclusionTemplates?: InclusionTemplate[];
   exclusionTemplates?: InclusionTemplate[];
@@ -451,6 +451,16 @@ export default function QuoteBuilder({
   // it has none. Required before Send — the server refuses without it.
   const [leadSource, setLeadSource] = useState<LeadSource | null>(isLeadSource(initial?.lead_source) ? initial.lead_source : null);
   // 20270184: a test job (or a duplicate) left out of every dashboard number. Saved on the spot, not with the builder.
+  // Tom, 3 Dec 2026: "Online estimate (quote without a visit)" — server-owned, saved by its own RPC the moment it is ticked.
+  const [onlineEstimate, setOnlineEstimate] = useState<boolean>(initial?.online_estimate === true);
+  const [onlineEstimateMsg, setOnlineEstimateMsg] = useState<string>("");
+  const toggleOnlineEstimate = async (next: boolean) => {
+    if (!initial?.id) return;
+    setOnlineEstimate(next); setOnlineEstimateMsg("Saving…");
+    const r = await setOnlineEstimateAction({ estimateId: initial.id, online: next });
+    if (!r.ok) { setOnlineEstimate(!next); setOnlineEstimateMsg(r.error); return; }
+    setOnlineEstimateMsg(next ? "Saved — shows as Online estimate on the list." : "Saved — no longer an online estimate.");
+  };
   const [reportingExcluded, setReportingExcluded] = useState<boolean>(Boolean(initial?.reporting_excluded_at));
   const [reportingExcludedMsg, setReportingExcludedMsg] = useState<string>("");
   const toggleReportingExcluded = async (next: boolean) => {
@@ -2724,6 +2734,21 @@ export default function QuoteBuilder({
                       <input
                         type="checkbox"
                         className="mt-0.5"
+                        checked={onlineEstimate}
+                        onChange={(e) => { void toggleOnlineEstimate(e.target.checked); }}
+                        data-testid="online-estimate"
+                      />
+                      <span className="text-gray-500">
+                        Online estimate (quote without a visit) <span className="text-gray-400">· shows as a chip on the estimates list, so you can tell which estimates still need a site visit</span>
+                        {onlineEstimateMsg && <span className="ml-2 text-gray-700" data-testid="online-estimate-msg">{onlineEstimateMsg}</span>}
+                      </span>
+                    </label>
+                  )}
+                  {initial?.id && (
+                    <label className="mt-3 flex items-start gap-2 text-xs sm:max-w-md">
+                      <input
+                        type="checkbox"
+                        className="mt-0.5"
                         checked={reportingExcluded}
                         onChange={(e) => { void toggleReportingExcluded(e.target.checked); }}
                         data-testid="reporting-excluded"
@@ -3744,7 +3769,11 @@ function SurfacePicker({
   const [folder, setFolder] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const surfaceSearchRef = useFocusIfMouse<HTMLInputElement>();
-  const folders = useMemo(() => Object.keys(subGroups).sort(), [subGroups]);
+  // Tom, 3 Dec: Walls is the top-left tile; the rest stay alphabetical.
+  const folders = useMemo(() => Object.keys(subGroups).sort((a, b) => {
+    const wa = /^walls?$/i.test(a.trim()) ? 0 : 1, wb = /^walls?$/i.test(b.trim()) ? 0 : 1;
+    return wa - wb || a.localeCompare(b);
+  }), [subGroups]);
   const q = query.trim().toLowerCase();
   const searchHits = q
     ? Object.entries(subGroups).flatMap(([sub, items]) =>

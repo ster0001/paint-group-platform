@@ -3,6 +3,7 @@ import { inSlices as sliceRead, type SliceError } from "@/lib/supabase/inSlices"
 import { isQuiet } from "./states";
 import { loadCrmThresholds, type CrmThresholds } from "./thresholds";
 import { invoiceIsOverdue, invoiceBalanceCents, melbourneToday, type DeriveInvoice, type DerivePayment } from "@/lib/invoicing/derive";
+import { loadPastEndJobs, pastEndDayLabel, type PastEndJob } from "@/lib/invoicing/pastEndJobs";
 import { OPEN_STATUSES } from "@/lib/invoicing/stateMachine";
 import { bucketPill, journeyLine, journeyWho, pageLabel, type WizardBucket } from "@/lib/wizard/journey";
 import {
@@ -17,6 +18,7 @@ import { mergeBookingRules } from "@/lib/visits/schedule";
 import { ZONE_WORDS } from "@/lib/visits/zoneWords";
 import { loadEstimateStages, STAGE_DRAFT_COLUMNS, STAGE_ESTIMATE_COLUMNS, type StageDraftRow, type StageEstimateRow } from "./estimateStageLoad";
 import { parseLeadSnapshot } from "@/lib/estimate/leadSnapshot";
+import { chasingStopped } from "@/lib/estimate/officeMark";
 import { leadRangeWords, streetOf } from "@/lib/automations/leadSequence";
 import { customerCheckins, dayLabel, jobDays } from "@/lib/workorder/jobRhythm";
 import { melbourneDayStartUtc } from "@/lib/workorder/console";
@@ -56,6 +58,14 @@ export const WORK_ITEM_KINDS = [
   "callback_requested",
   "approval_pending",
   "invoice_action",
+  /**
+   * Tom, 3 Dec 2026: "any jobs that are past their end date are flagged in the
+   * calendar to be checked and invoiced". The work order's end date has passed
+   * and contract money is on no invoice, or only on a draft. The rule is
+   * lib/invoicing/jobMoney.ts `pastEndToInvoice`; raising and sending the
+   * invoice clears it.
+   */
+  "job_past_end_uninvoiced",
   "visit_rebook",
   /**
    * Estimates tab & funnel, session 2 (master plan C1, R5): a visit is done and no
@@ -366,6 +376,7 @@ export const KIND_WEIGHT: Record<WorkItemKind, number> = {
   snooze_expired: 16,
   followup_due: 14,
   invoice_action: 18,
+  job_past_end_uninvoiced: 17,
   variation_pending: 16,
   approval_pending: 10,
   broadcast_incomplete: 6,
@@ -525,6 +536,7 @@ export const GROUP_OF_KIND: Record<WorkItemKind, Exclude<FilterGroup, "all">> = 
   broadcast_incomplete: "approvals",
   consent_missing: "approvals",
   invoice_action: "money",
+  job_past_end_uninvoiced: "money",
   change_request: "messages",
   handoff_requested: "messages",
   wizard_ready: "followups",
@@ -928,6 +940,43 @@ export function buildInvoiceItems(invoices: QueueInvoiceRow[], payments: DeriveP
     }
   }
   return items;
+}
+
+// ---- source: job_past_end_uninvoiced (Tom, 3 Dec 2026) ----------------------
+
+/**
+ * A job past its end date with money still to raise. WHICH jobs is
+ * lib/invoicing — `loadPastEndJobs` runs each through the Payments page's own
+ * row (`pastEndToInvoice`); this function only phrases. Keyed on the work
+ * order, so the item is one per job however many drafts it has, and it leaves
+ * by itself the moment the money is on a sent invoice.
+ */
+export function buildPastEndItems(jobs: readonly PastEndJob[], now: Date): WorkItem[] {
+  const dollars = (cents: number) => "$" + Math.round(cents / 100).toLocaleString("en-AU");
+  return jobs.map((j) => {
+    const detail = j.uninvoicedCents > 0
+      ? `${dollars(j.uninvoicedCents)} of the job is not on an invoice yet.${j.notSentCents > 0 ? ` A draft of ${dollars(j.notSentCents)} has not been sent.` : ""}`
+      : `A draft invoice of ${dollars(j.notSentCents)} has not been sent.`;
+    return finish({
+      key: itemKey("job_past_end_uninvoiced", "work_order", j.workOrderId, "final"),
+      kind: "job_past_end_uninvoiced",
+      accountId: j.accountId,
+      subjectRef: { type: "work_order", id: j.workOrderId },
+      title: `${j.address} — finished ${pastEndDayLabel(j.endDate)}, check and invoice`,
+      detail,
+      since: j.endDate,
+      // Ours to do the day after the job was booked to finish — overdue from then.
+      dueAt: melbourneDatePlusDay(j.endDate),
+      action: { label: "Check and invoice", href: `/invoicing?job=${j.estimateId}` },
+    }, { valueCents: j.uninvoicedCents > 0 ? j.uninvoicedCents : j.notSentCents, promisedToCustomer: false }, now);
+  });
+}
+
+/** The calendar day after a yyyy-mm-dd — pure date arithmetic on a Melbourne day, no zone involved. */
+function melbourneDatePlusDay(ymd: string): string {
+  const [y, m, d] = ymd.split("-").map(Number);
+  const next = new Date(Date.UTC(y, m - 1, d + 1));
+  return `${next.getUTCFullYear()}-${String(next.getUTCMonth() + 1).padStart(2, "0")}-${String(next.getUTCDate()).padStart(2, "0")}`;
 }
 
 // ---- source: callback_requested (§3.3) -------------------------------------
@@ -1826,7 +1875,7 @@ export type LapsedEventRow = {
   id: string; account_id: string; estimate_id: string | null; occurred_at: string;
   payload: { totalCents?: number; sentAt?: string | null; validUntil?: string | null } | null;
   /** The estimate as it is NOW: re-sent means the item is gone. */
-  estimates: { status: string; title: string | null; viewed_at: string | null } | null;
+  estimates: { status: string; title: string | null; viewed_at: string | null; office_mark?: string | null } | null;
 };
 
 /**
@@ -1839,6 +1888,8 @@ export function buildLapsedItems(rows: LapsedEventRow[], attempts: ContactEventR
   const items: WorkItem[] = [];
   for (const ev of rows) {
     if (ev.estimates && ev.estimates.status !== "expired") continue;
+    // Tom, 3 Dec 2026: an estimate the office marked "Not interested" is not a decision waiting on anyone.
+    if (chasingStopped(ev.estimates?.office_mark)) continue;
     const touched = attempts.some((a) => a.account_id === ev.account_id && a.occurred_at > ev.occurred_at);
     if (touched) continue;
     const who = accountNames.get(ev.account_id) ?? "A customer";
@@ -1875,6 +1926,8 @@ export type QuietQuoteRow = {
   sent_at: string | null; created_at: string; viewed_at: string | null; total_cents: number | null;
   /** estimates.source — an Airtable history quote ('airtable') is only chased for a hot or warm customer (Tom, 16 Sep 2026). */
   source?: string | null;
+  /** estimates.office_mark (20270324) — 'not_interested' is a job we do not want, so it is never chased (Tom, 3 Dec 2026). */
+  office_mark?: string | null;
 };
 
 /** The event types that count as a person following up — one list, shared by
@@ -1917,6 +1970,9 @@ export function buildQuietQuoteItems(
   const newestByAccount = new Map<string, QuietQuoteRow>();
   for (const r of rows) {
     if (r.status !== "sent" || !r.account_id) continue;
+    // Tom, 3 Dec 2026: marked "Not interested" — dropped BEFORE the newest-per-customer pick, so an
+    // older quote to the same customer that we do still want is chased as usual.
+    if (chasingStopped(r.office_mark)) continue;
     if (answeredByAcceptance(acceptedAt, r.account_id, r.sent_at ?? r.created_at)) continue;
     // Tom, 16 Sep 2026: the 210 open quotes brought across from Airtable raise
     // a card only where the customer is hot or warm ("in negotiation" is hot
@@ -2067,6 +2123,15 @@ export function buildDelayEndedItems(rows: DelayedAccountRow[], now: Date): Work
  *  in Today (deep dive §4.5). Their items are dropped here, in one place. */
 export function suppressQuiet(items: WorkItem[], quietAccountIds: Set<string>): WorkItem[] {
   return items.filter((i) => !i.accountId || !quietAccountIds.has(i.accountId) || i.kind === "delay_ended");
+}
+
+/** Tom, 3 Dec: "anything marked as lost to auto delete follow ups from the system".
+ *  A lost customer's chase cards go — the reminder, the quiet quote, the lapsed
+ *  estimate. Anything THEY start (a message, a callback request, a new wizard
+ *  session) still shows: lost means we stopped chasing, not that we stopped listening. */
+export const LOST_DROPS: ReadonlySet<WorkItemKind> = new Set<WorkItemKind>(["followup_due", "snooze_expired", "estimate_lapsed"]);
+export function suppressLost(items: WorkItem[], lostAccountIds: Set<string>): WorkItem[] {
+  return items.filter((i) => !i.accountId || !lostAccountIds.has(i.accountId) || !LOST_DROPS.has(i.kind));
 }
 
 // ---- the loader ------------------------------------------------------------
@@ -3187,6 +3252,10 @@ export async function buildWorkQueue(supabase: SupabaseClient, now = new Date())
   // read that fills its cap is reported on the queue rather than dropped silently.
   const CAP = { followups: 500, invoices: 500, callbacks: 200, wizard: 300, lapsed: 300, inbound: 400, rebook: 200, quotes: 500 };
   const truncated: string[] = [];
+  // Tom, 3 Dec 2026: jobs past their end date with money still to raise. Started here so it
+  // travels with the reads below; one bounded round trip, and a failure is said, not hidden.
+  const pastEndRead = loadPastEndJobs(supabase, now)
+    .catch((e: unknown) => ({ jobs: [] as PastEndJob[], error: e instanceof Error ? e.message : String(e), truncated: false }));
   const [snoozeAcc, invoices, callbacks, queued, pendingHolds, dismissed, changeReqs, handoffs, wizardRows, lapsedEvents, inboundMsgs, delayedAcc, thresholds, unmappedSuburbs, visitRequests, bookingRules, declinedVisits, movedEvents, gcalConns, zoneEstimators] = await Promise.all([
     supabase.from("accounts")
       .select("id, name, email, snoozed_until, followup_due_at, followup_note")
@@ -3236,7 +3305,7 @@ export async function buildWorkQueue(supabase: SupabaseClient, now = new Date())
       .limit(CAP.wizard),
     // P1: quotes that lapsed in the last 60 days, with the estimate as it is now.
     realOnly(supabase.from("crm_events")
-      .select("id, account_id, estimate_id, occurred_at, payload, estimates(status, title, viewed_at)"))
+      .select("id, account_id, estimate_id, occurred_at, payload, estimates(status, title, viewed_at, office_mark)"))
       .eq("type", "estimate_lapsed")
       .gte("occurred_at", new Date(now.getTime() - 60 * 86_400_000).toISOString())
       .order("occurred_at", { ascending: true })
@@ -3286,7 +3355,7 @@ export async function buildWorkQueue(supabase: SupabaseClient, now = new Date())
   // become follow-ups. Sent in the last 90 days — older ones have lapsed
   // (their own item) or are being ignored on purpose.
   const quoteRes = await realOnly(supabase.from("estimates")
-    .select("id, title, account_id, status, sent_at, created_at, viewed_at, total_cents, source"))
+    .select("id, title, account_id, status, sent_at, created_at, viewed_at, total_cents, source, office_mark"))
     .eq("status", "sent").not("account_id", "is", null)
     .gte("sent_at", since90d)
     .order("sent_at", { ascending: false }).limit(CAP.quotes);
@@ -3488,6 +3557,9 @@ export async function buildWorkQueue(supabase: SupabaseClient, now = new Date())
     jobAddress: r.estimates?.job_address ?? null,
   }));
   const invIds = invRows.map((r) => r.id);
+  const pastEnd = await pastEndRead;
+  if (pastEnd.error) truncated.push(`jobs past their end date: read failed (${pastEnd.error})`);
+  if (pastEnd.truncated) truncated.push("jobs past their end date");
   const payRows = await inSlices(invIds, (ids) => supabase.from("payments").select("invoice_id, amount_cents, status, paid_on").in("invoice_id", ids));
   const payments: DerivePayment[] = ((payRows) as Array<{ invoice_id: string; amount_cents: number; status: string; paid_on: string | null }>)
     .map((p) => ({ invoiceId: p.invoice_id, amountCents: p.amount_cents, status: p.status, paidOn: p.paid_on }));
@@ -3504,6 +3576,7 @@ export async function buildWorkQueue(supabase: SupabaseClient, now = new Date())
   const raw = [
     ...buildSnoozeItems(snoozeRows, reasons as SnoozeReasonRow[], now),
     ...buildInvoiceItems(invRows, payments, now),
+    ...buildPastEndItems(pastEnd.jobs, now),
     ...buildCallbackItems(cbRows, attempts as ContactEventRow[], names, now, acceptedAt),
     ...buildApprovalItem(queued.count ?? 0, now),
     ...buildMessageApprovalItem(pendingHolds.error ? 0 : pendingHolds.count ?? 0, now),
@@ -3542,10 +3615,12 @@ export async function buildWorkQueue(supabase: SupabaseClient, now = new Date())
   // lookup by id, never a scan of every non-active account.
   const rawAccountIds = [...new Set(raw.map((i) => i.accountId).filter((x): x is string => !!x))];
   const quietIds = new Set<string>();
+  const lostIds = new Set<string>();
   const ownerOf = new Map<string, string | null>();
   const accs = await inSlices(rawAccountIds, (ids) => supabase.from("accounts").select("id, relationship_state, state_until, owner_id").in("id", ids));
   for (const a of accs as Array<{ id: string; relationship_state: string; state_until: string | null; owner_id: string | null }>) {
     if (isQuiet(a.relationship_state, a.state_until, now)) quietIds.add(a.id);
+    if (a.relationship_state === "lost") lostIds.add(a.id);
     ownerOf.set(a.id, a.owner_id ?? null);
   }
   for (const i of raw) if (i.accountId) i.ownerId = ownerOf.get(i.accountId) ?? null;
@@ -3556,7 +3631,7 @@ export async function buildWorkQueue(supabase: SupabaseClient, now = new Date())
 
   // The CRM's queue: Today, the badge, the dashboard. PC-homed kinds are built
   // (their keys are what dismissals hang off) and then handed to PC Command.
-  return assembleQueue(crmItems(suppressQuiet(raw, quietIds)), dismissals, now, truncated);
+  return assembleQueue(crmItems(suppressLost(suppressQuiet(raw, quietIds), lostIds)), dismissals, now, truncated);
 }
 
 // ---- C7b: the estimates page's view of the queue ----------------------------

@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { deleteEstimateAction } from "./actions";
 import DeleteEstimateButton from "./DeleteEstimateButton";
 import DuplicateEstimateButton from "./DuplicateEstimateButton";
+import OfficeMarkControl from "./OfficeMarkControl";
 import { displayStatus } from "@/lib/estimate/displayStatus";
 import type { WizardJourney } from "@/lib/wizard/journey";
 import type { ListRow } from "@/lib/estimate/listRows";
@@ -208,7 +209,7 @@ export default function EstimatesTable({ estimates, empty = null }: { estimates:
                 />
               </th>
               <th className="px-4 py-2 font-medium">Title</th>
-              <th className="w-24 px-4 py-2 font-medium">Status</th>
+              <th className="w-36 px-4 py-2 font-medium">Status</th>
               <th className="w-64 px-4 py-2 font-medium">Wizard status</th>
               <th className="w-28 px-4 py-2 font-medium">Date</th>
               <th className="w-28 px-4 py-2 text-right font-medium">Value</th>
@@ -248,6 +249,12 @@ export default function EstimatesTable({ estimates, empty = null }: { estimates:
                   )}
                   {/* Paint Home brief §6 + Tom, 25 Oct 2026: EVERY enquiry says which shopfront it came through, Paint Home in its own colours. */}
                   <span className="mr-2 mt-1 inline-block"><BrandPill brand={e.brand} always /></span>
+                  {/* Tom, 3 Dec 2026: a quote without a visit — beside the shopfront, so the list says which estimates need a site visit and which don't. */}
+                  {e.onlineEstimate && (
+                    <span className="mr-2 mt-1 inline-block rounded-full border border-violet-300 bg-violet-50 px-2 py-0.5 text-[11px] font-semibold text-violet-800" data-testid={`estimate-online-${e.id}`}>
+                      Online estimate
+                    </span>
+                  )}
                   {/* Tom, 12 Oct: "needs a visit" lives here so the pill can show the view count. */}
                   {e.pill.flag && (
                     <span className="mr-2 mt-1 inline-block rounded-full border border-amber-400 px-2 py-0.5 text-[11px] font-semibold text-amber-800" data-testid={`estimate-flag-${e.id}`}>
@@ -277,12 +284,17 @@ export default function EstimatesTable({ estimates, empty = null }: { estimates:
                     <Link href={`/estimate/scope?id=${e.id}`} className="ml-2 text-xs text-cyan-700 hover:underline" data-testid={`customer-editor-${e.id}`}>Customer editor →</Link>
                   )}
                 </td>
-                <td
-                  className={`px-4 py-2.5 capitalize ${displayStatus(e) === "viewed" ? "text-cyan-700" : "text-gray-500"}`}
-                  title={e.viewed_at ? `Opened by the customer ${new Date(e.viewed_at).toLocaleString("en-AU", { dateStyle: "medium", timeStyle: "short" })}` : undefined}
-                  data-testid={`status-${e.id}`}
-                >
-                  {displayStatus(e)}
+                <td className="px-4 py-2.5">
+                  {/* Tom, 3 Dec 2026: the office mark (Estimate booked / Not interested) as a solid
+                      pill ABOVE the status, with its own small control. A mark, never a status. */}
+                  <OfficeMarkControl key={`${e.id}:${e.officeMark ?? ""}`} estimateId={e.id} status={e.status} mark={e.officeMark} />
+                  <span
+                    className={`mt-1 block capitalize ${displayStatus(e) === "viewed" ? "text-cyan-700" : "text-gray-500"}`}
+                    title={e.viewed_at ? `Opened by the customer ${new Date(e.viewed_at).toLocaleString("en-AU", { dateStyle: "medium", timeStyle: "short" })}` : undefined}
+                    data-testid={`status-${e.id}`}
+                  >
+                    {displayStatus(e)}
+                  </span>
                 </td>
                 <td className="min-w-0 px-4 py-2.5">
                   {/* C7b (brief 2.2): the pill and its mono line are derived server-side

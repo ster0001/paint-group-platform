@@ -10,6 +10,7 @@ import { loadMessaging } from "@/lib/messaging/load";
 import { postStaffChatReply, stripQuotedReply } from "@/lib/estimates/chatReply";
 import { forwardedOrigin } from "@/lib/messaging/forwarded";
 import { answersCustomerMessage, postReplyIntoChat } from "@/lib/estimates/replyIntoChat";
+import { alertOfficeOfCustomerChat } from "@/lib/estimates/chat";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -132,6 +133,9 @@ export async function POST(req: Request) {
     const chat = id && estimateId && !fromOffice && answersCustomerMessage(parentKind)
       ? await postReplyIntoChat(db, { estimateId, messageId: id, text: email.text, via: "email" })
       : null;
+    // Tom, 3 Dec: a reply by email is a live-chat message like any other — the
+    // office gets the same alert a typed chat line or a text reply raises.
+    if (chat === "ok" && estimateId) await alertOfficeOfCustomerChat(db, { by: "id", value: estimateId, viaText: true });
     // A forward from the office already sits in the office mailbox.
     const forwarded = origin ? false : await relayToOffice(db, email, { accountId, messageId: id });
     return NextResponse.json({ received: true, id, matched: accountId != null, forwarded, viaOfficeForward: Boolean(origin), chat });

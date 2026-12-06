@@ -39,6 +39,26 @@ export function longToday(now: Date): string {
     .format(now).replace(",", "");
 }
 
+const NOTE_DAY = new Intl.DateTimeFormat("en-AU", { day: "numeric", month: "short", timeZone: "Australia/Melbourne" });
+const NOTE_DAY_YEAR = new Intl.DateTimeFormat("en-AU", { day: "numeric", month: "short", year: "numeric", timeZone: "Australia/Melbourne" });
+/** A note's date — "3 Dec", the Melbourne calendar day it was written (Tom, 3 Dec 2026). */
+export const noteDate = (at: string): string => NOTE_DAY.format(new Date(at));
+/** The same day with its year, for the job panel's full list. */
+export const noteDateLong = (at: string): string => NOTE_DAY_YEAR.format(new Date(at));
+/** "3 Dec — promised Friday": the newest note as a row or a card shows it; null when the job has none. */
+export function noteLine(r: JobMoneyRow): string | null {
+  return r.latestNote ? `${noteDate(r.latestNote.at)} — ${r.latestNote.body}` : null;
+}
+
+/**
+ * Tom, 3 Dec 2026: a job past its end date with money still to raise. The rule is
+ * the row's (`pastEnd`, lib/invoicing/jobMoney.ts); these are only the words.
+ */
+export const PAST_END_TITLE = "Past its end date — check and invoice";
+export function pastEndText(r: JobMoneyRow): string | null {
+  return r.pastEnd && r.endDate ? `Finished ${shortDate(r.endDate)} — check and invoice` : null;
+}
+
 /** When the job starts, as the deposit chase reads it. */
 export function startText(r: JobMoneyRow): string {
   if (r.underWay) return "Job already under way";
@@ -104,11 +124,21 @@ export function stillToInvoicePill(r: JobMoneyRow): PillView | null {
   return { state: closed ? "uninv" : "later", before: closed ? "Not invoiced" : "Still to invoice", amount: money(r.uninvoicedCents), after: "", editable: false };
 }
 
+/** The pills for money settled without payment: a write-off (20270325) and the cash price adjustment (20270326). */
+export function settledPills(r: JobMoneyRow): PillView[] {
+  const out: PillView[] = [];
+  if (r.writtenOffCents > 0) out.push({ state: "later", before: "Written off", amount: money(r.writtenOffCents), after: "", editable: false });
+  if (r.cashPriceCreditCents > 0) out.push({ state: "later", before: "Cash price, GST taken off", amount: money(r.cashPriceCreditCents), after: "", editable: false });
+  return out;
+}
+
 /** What a board card says under its lights. */
 export function whatText(r: JobMoneyRow): string {
   if (r.section === "paid_in_full") return "Paid in full";
   const o = oweOf(r);
-  if (!o.label) return "Nothing due yet";
+  // Tom, 3 Dec: "'nothing due yet' when something is fully paid?" — every invoice raised
+  // so far is paid; say that, and what is still to be invoiced.
+  if (!o.label) return r.paidCents > 0 ? (r.uninvoicedCents > 0 ? `Paid to date · ${money(r.uninvoicedCents)} still to invoice` : "Paid to date") : "Nothing due yet";
   const text = o.label.charAt(0).toUpperCase() + o.label.slice(1);
   return r.health === "need" || r.health === "noinv" ? `${text}, ${startText(r).toLowerCase()}` : text;
 }

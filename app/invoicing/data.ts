@@ -1,10 +1,11 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { DeriveInvoice, DerivePayment, InvoiceKind } from "@/lib/invoicing/derive";
+import { creditsByInvoice, type DeriveCreditNote, type DeriveInvoice, type DerivePayment, type InvoiceKind } from "@/lib/invoicing/derive";
 import type { InvoiceStatus } from "@/lib/invoicing/stateMachine";
-import { loadFailure, paymentsFailure, costsFailure, firstFailure } from "@/lib/invoicing/loadFailure";
+import { loadFailure, paymentsFailure, costsFailure, creditNotesFailure, firstFailure } from "@/lib/invoicing/loadFailure";
 import { inSlices } from "@/lib/supabase/inSlices";
 import { fetchAllRows } from "@/lib/supabase/fetchAllRows";
 import { realOnly } from "@/lib/demo/scope";
+import { paymentsSettings } from "@/lib/invoicing/settings";
 
 /**
  * Server-side row fetching + mapping for the §7 screens. Read-only: every
@@ -27,6 +28,8 @@ export type InvoiceRow = {
   created_at: string;
   token: string;
   voided_reason: string;
+  /** Why the unpaid balance was written off (invoice_write_off); '' otherwise. */
+  written_off_reason?: string;
   /** Session 3: non-null pauses the unpaid-invoice reminders (the text is why). */
   chase_hold_reason?: string | null;
   estimates?: {
@@ -78,10 +81,21 @@ export type Ledger = {
 };
 
 export const INVOICE_SELECT =
-  "id, estimate_id, work_order_id, kind, status, number, total_inc_cents, subtotal_ex_cents, gst_cents, issued_on, due_on, created_at, token, voided_reason, chase_hold_reason";
+  "id, estimate_id, work_order_id, kind, status, number, total_inc_cents, subtotal_ex_cents, gst_cents, issued_on, due_on, created_at, token, voided_reason, written_off_reason, chase_hold_reason";
 
-export function toDerive(rows: readonly InvoiceRow[]): DeriveInvoice[] {
+/** A credit note as the money screens read it (20270326: the cash price adjustment). */
+export type CreditNoteRow = { id: string; invoice_id: string; payment_id: string | null; reason: string; total_inc_cents: number; created_at: string };
+export const CREDIT_NOTE_SELECT = "id, invoice_id, payment_id, reason, total_inc_cents, created_at";
+
+export function toDeriveCredits(rows: readonly CreditNoteRow[]): DeriveCreditNote[] {
+  return rows.map((c) => ({ id: c.id, invoiceId: c.invoice_id, paymentId: c.payment_id, reason: c.reason, totalIncCents: c.total_inc_cents, createdAt: c.created_at }));
+}
+
+/** `credits`: the invoices' credit notes — what comes off each one (lib/invoicing/derive.ts adds them up). */
+export function toDerive(rows: readonly InvoiceRow[], credits: readonly CreditNoteRow[] = []): DeriveInvoice[] {
+  const by = creditsByInvoice(toDeriveCredits(credits));
   return rows.map((r) => ({
+    creditCents: by.get(r.id)?.creditCents ?? 0,
     id: r.id,
     estimateId: r.estimate_id,
     kind: r.kind,
@@ -94,6 +108,8 @@ export function toDerive(rows: readonly InvoiceRow[]): DeriveInvoice[] {
 
 export function toDerivePayments(rows: readonly PaymentRow[]): DerivePayment[] {
   return rows.map((p) => ({
+    id: p.id,
+    method: p.method,
     invoiceId: p.invoice_id,
     amountCents: p.amount_cents,
     status: p.status,
@@ -400,7 +416,7 @@ export async function loadDashboard(supabase: SupabaseClient) {
 export async function loadJobMoney(supabase: SupabaseClient, estimateId: string) {
   const [{ data: estimate }, ledgerRes, { data: invoices, error: invoicesError }, { data: wo }] = await Promise.all([
     supabase.from("estimates")
-      .select("id, title, accepted_name, accepted_at, job_address:sent_snapshot->>jobAddress, job_title:sent_snapshot->>jobTitle")
+      .select("id, title, accepted_name, accepted_at, job_address:sent_snapshot->>jobAddress, job_title:sent_snapshot->>jobTitle, contact_phone:builder_state->contact->>phone, contact_email:builder_state->contact->>email")
       .eq("id", estimateId).maybeSingle(),
     supabase.rpc("invoice_ledger_staff", { p_estimate_id: estimateId }),
     supabase.from("invoices").select(INVOICE_SELECT)
@@ -414,7 +430,7 @@ export async function loadJobMoney(supabase: SupabaseClient, estimateId: string)
   const ids = rows.map((r) => r.id);
   const woId = (wo as { id?: string } | null)?.id;
 
-  const [{ data: payments, error: paymentsError }, { data: events }, { data: variations }, { data: ciRow }] = await Promise.all([
+  const [{ data: payments, error: paymentsError }, { data: events }, { data: variations }, { data: ciRow }, { data: creditNotes, error: creditNotesError }] = await Promise.all([
     ids.length
       ? supabase.from("payments")
           .select("id, invoice_id, amount_cents, surcharge_cents, status, method, paid_on, receipt_number, reference")
@@ -435,6 +451,10 @@ export async function loadJobMoney(supabase: SupabaseClient, estimateId: string)
           .select("id, number, status, total_inc_cents, due_on")
           .eq("work_order_id", woId).order("created_at", { ascending: false }).limit(1).maybeSingle()
       : Promise.resolve({ data: null }),
+    // 20270326: the cash price adjustments on this job's invoices.
+    ids.length
+      ? supabase.from("credit_notes").select(CREDIT_NOTE_SELECT).in("invoice_id", ids)
+      : Promise.resolve({ data: [], error: null }),
   ]);
 
   const ledger = ((ledgerRes.data as Ledger[] | null) ?? [])[0] ?? null;
@@ -442,12 +462,15 @@ export async function loadJobMoney(supabase: SupabaseClient, estimateId: string)
   return {
     estimate: estimate as {
       id: string; title: string | null; accepted_name: string | null; accepted_at: string | null;
+      /** Tom, 3 Dec: shown on the invoice and the job panel, for chasing. */
+      contact_phone?: string | null; contact_email?: string | null;
       job_address: string | null; job_title: string | null;
     } | null,
     ledger,
     invoices: rows,
-    loadError: firstFailure(paymentsFailure(paymentsError), loadFailure(invoicesError)),
+    loadError: firstFailure(paymentsFailure(paymentsError), loadFailure(invoicesError), creditNotesFailure(creditNotesError)),
     payments: (payments ?? []) as PaymentRow[],
+    creditNotes: (creditNotes ?? []) as CreditNoteRow[],
     events: (events ?? []) as EventRow[],
     variations: (variations ?? []) as {
       id: string; category: string; comment: string; status: string;
@@ -490,7 +513,7 @@ export async function loadInvoiceDoc(supabase: SupabaseClient, invoiceId: string
     inv.kind === "final" && inv.status === "draft"
       ? supabase.rpc("invoice_final_drift_staff", { p_invoice_id: invoiceId })
       : Promise.resolve({ data: 0 }),
-    supabase.from("settings").select("key, value").in("key", ["invoicing_entity", "invoicing_bank"]),
+    supabase.from("settings").select("key, value").in("key", ["invoicing_entity", "invoicing_bank", "invoicing"]),
   ]);
 
   const settingRows = (settings ?? []) as { key: string; value: Record<string, string> }[];
@@ -504,6 +527,8 @@ export async function loadInvoiceDoc(supabase: SupabaseClient, invoiceId: string
     driftCents: Number(driftRes.data ?? 0),
     entity: settingRows.find((s) => s.key === "invoicing_entity")?.value ?? {},
     bank: settingRows.find((s) => s.key === "invoicing_bank")?.value ?? {},
+    /** The cash price preview's GST rate (the server recomputes with its own read). */
+    gstRatePct: paymentsSettings(settingRows).gstRatePct,
    },
   };
 }

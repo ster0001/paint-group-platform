@@ -10,10 +10,13 @@ import {
   type InboundMessageRow,
   buildDelayEndedItems,
   suppressQuiet,
+  suppressLost,
   type DelayedAccountRow,
   buildQuietQuoteItems, type QuietQuoteRow, estimatesPageItems, estimatesWorkQueueItems, buildHoursPendingItems, answeredByAcceptance,
   buildEstimateAfterVisitItems, type VisitDoneRow, GROUP_OF_KIND,
 } from "./work-queue";
+import { buildPastEndItems, homeOf } from "./work-queue";
+import type { PastEndJob } from "@/lib/invoicing/pastEndJobs";
 
 /** Mid-afternoon Melbourne, mid-week. Every test pins its own clock. */
 const NOW = new Date("2026-08-31T05:00:00.000Z"); // 15:00 AEST
@@ -245,6 +248,13 @@ describe("estimate_lapsed (CRM v2 P1, decision 8.11) — lapsed is a decision, n
     expect(buildLapsedItems([row({ estimates: { status: "sent", title: null, viewed_at: null } })], [], names, now)).toHaveLength(0);
   });
 
+  it("an estimate the office marked Not interested raises nothing; Estimate booked still does (Tom, 3 Dec 2026)", () => {
+    const est = { status: "expired", title: "Interior", viewed_at: null };
+    expect(buildLapsedItems([row({ estimates: { ...est, office_mark: "not_interested" } })], [], names, now)).toHaveLength(0);
+    expect(buildLapsedItems([row({ estimates: { ...est, office_mark: "estimate_booked" } })], [], names, now)).toHaveLength(1);
+    expect(buildLapsedItems([row({ estimates: { ...est, office_mark: null } })], [], names, now)).toHaveLength(1);
+  });
+
   it("keys on the estimate so a re-lapse of the same quote is the same item", () => {
     const [a] = buildLapsedItems([row()], [], names, now);
     const [b] = buildLapsedItems([row({ id: "ev2", occurred_at: ago(1) })], [], names, now);
@@ -316,6 +326,19 @@ describe("delay_ended + quiet states (CRM v2 P4)", () => {
   });
 });
 
+describe("suppressLost — Tom, 3 Dec: lost removes the follow-ups", () => {
+  const base = { key: "k", accountId: "acc1" } as unknown as WorkItem;
+  const of = (kind: WorkItem["kind"], accountId = "acc1"): WorkItem => ({ ...base, key: kind + accountId, kind, accountId });
+  it("drops the reminder, the quiet quote and the lapsed estimate of a lost customer", () => {
+    const kept = suppressLost([of("snooze_expired"), of("followup_due"), of("estimate_lapsed")], new Set(["acc1"]));
+    expect(kept).toEqual([]);
+  });
+  it("keeps what the customer starts, and everybody else's follow-ups", () => {
+    const kept = suppressLost([of("message_unanswered"), of("callback_requested"), of("followup_due", "acc2")], new Set(["acc1"]));
+    expect(kept.map((i) => i.kind)).toEqual(["message_unanswered", "callback_requested", "followup_due"]);
+  });
+});
+
 describe("buildRebookItems — P6", () => {
   const NOW6 = new Date("2026-09-07T00:00:00Z");
   const row = (over: Partial<RebookVisitRow> = {}): RebookVisitRow => ({
@@ -368,6 +391,19 @@ describe("followup_due — a quote out with the customer, gone quiet (Tom, 15 Se
     viewed_at: null, total_cents: 480_000, ...over,
   });
   const names = new Map([["a1", "Sarah"]]);
+
+  it("a quote the office marked Not interested is never chased (Tom, 3 Dec 2026)", () => {
+    expect(buildQuietQuoteItems([quote({ sent_at: iso(10) })], [], names, T, NOW)).toHaveLength(1);
+    expect(buildQuietQuoteItems([quote({ sent_at: iso(10), office_mark: "not_interested" })], [], names, T, NOW)).toHaveLength(0);
+    expect(buildQuietQuoteItems([quote({ sent_at: iso(10), office_mark: "estimate_booked" })], [], names, T, NOW)).toHaveLength(1);
+  });
+  it("an older wanted quote to the same customer is still chased when the newest is Not interested", () => {
+    const items = buildQuietQuoteItems([
+      quote({ id: "e-new", sent_at: iso(6), office_mark: "not_interested" }),
+      quote({ id: "e-old", sent_at: iso(10) }),
+    ], [], names, T, NOW);
+    expect(items.map((i) => i.subjectRef.id)).toEqual(["e-old"]);
+  });
 
   it("an Airtable history quote raises a card only for a hot or warm customer (Tom, 16 Sep)", () => {
     const imported = quote({ source: "airtable", sent_at: iso(10) });
@@ -547,5 +583,41 @@ describe("estimate_after_visit — visit done, estimate not sent (Estimates tab 
   it("it sits in the follow-ups chip and the customer can see it going unanswered", () => {
     expect(GROUP_OF_KIND.estimate_after_visit).toBe("followups");
     expect(isCustomerVisible("estimate_after_visit")).toBe(true);
+  });
+});
+
+describe("job_past_end_uninvoiced source (Tom, 3 Dec 2026)", () => {
+  const job = (over: Partial<PastEndJob> = {}): PastEndJob => ({
+    workOrderId: "w1", estimateId: "e1", accountId: "a1", woRef: "WO-0001", address: "6 Lorikeet Lane, Northcote", customer: "Fictional Customer",
+    endDate: "2026-08-30", uninvoicedCents: 700_000, notSentCents: 0, ...over,
+  });
+
+  it("one item per job, keyed on the work order, opening the job on the Payments page", () => {
+    const [item, ...rest] = buildPastEndItems([job()], NOW);
+    expect(rest).toHaveLength(0);
+    expect(item.key).toBe("job_past_end_uninvoiced:work_order:w1:final");
+    expect(item.title).toBe("6 Lorikeet Lane, Northcote — finished Sun 30 Aug, check and invoice");
+    expect(item.detail).toContain("$7,000");
+    expect(item.action).toEqual({ label: "Check and invoice", href: "/invoicing?job=e1" });
+    expect(item.valueCents).toBe(700_000);
+    expect(item.subjectRef).toEqual({ type: "work_order", id: "w1" });
+  });
+
+  it("is due the day after the end date: today when it ended yesterday, overdue after that", () => {
+    expect(buildPastEndItems([job({ endDate: "2026-08-30" })], NOW)[0].bucket).toBe("today");
+    expect(buildPastEndItems([job({ endDate: "2026-08-20" })], NOW)[0].bucket).toBe("overdue");
+  });
+
+  it("says a draft has not been sent when that is all that is left", () => {
+    const [item] = buildPastEndItems([job({ uninvoicedCents: 0, notSentCents: 250_000 })], NOW);
+    expect(item.detail).toBe("A draft invoice of $2,500 has not been sent.");
+    expect(item.valueCents).toBe(250_000);
+  });
+
+  it("is a money item worked in the CRM queue, and can be dismissed like any other", () => {
+    expect(GROUP_OF_KIND.job_past_end_uninvoiced).toBe("money");
+    expect(homeOf("job_past_end_uninvoiced")).toBe("crm");
+    const items = buildPastEndItems([job()], NOW);
+    expect(applyDismissals(items, [{ item_key: items[0].key, until: null }], NOW)).toEqual([]);
   });
 });

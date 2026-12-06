@@ -23,6 +23,7 @@ Every invoice we send you — the deposit, a payment request during the job or t
 ## What the colours and labels mean
 - **Pay $amount** — the balance still owing on this invoice.
 - **Paid in full — thank you** — the invoice is settled and a receipt has been issued.
+- **Cash price adjustment** — a line under the total when you paid the invoice in cash. It is the amount taken off for paying in cash; with **Received** under it, **Balance due** reads $0.00.
 - **Payment received — thank you** — shown after a card payment is confirmed.
 
 ## If something goes wrong

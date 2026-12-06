@@ -4,7 +4,7 @@ import { useState, useTransition } from "react";
 import { dismissWorkItem } from "../actions";
 
 /**
- * "Not this one" — dismissal per §3.7. The reason is required, always: the
+ * "Stop follow-up" (was "Not this one" until 3 Dec — Tom) — dismissal per §3.7. The reason is required, always: the
  * dismissal log is how wrong thresholds get found, and an optional reason is
  * an empty column. ⚑7.6 — the presets are defaults, not ruled.
  */
@@ -51,7 +51,7 @@ export default function DismissControl({ itemKey, accountId, oneTap }: {
             })
           }
         >
-          {pending ? "…" : "Not this one"}
+          {pending ? "…" : "Stop follow-up"}
         </button>
         {message && <span className="qdmsg">{message}</span>}
       </>
@@ -59,7 +59,7 @@ export default function DismissControl({ itemKey, accountId, oneTap }: {
   }
 
   if (!open) {
-    return <button type="button" className="qdismiss" onClick={() => setOpen(true)}>Not this one</button>;
+    return <button type="button" className="qdismiss" onClick={() => setOpen(true)}>Stop follow-up</button>;
   }
 
   return (

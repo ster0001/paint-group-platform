@@ -87,6 +87,11 @@ export function EditJobCostButton({ estimateId, cost }: { estimateId: string; co
       </select>
       <input type="text" inputMode="decimal" value={ex} onChange={(e) => { setEx(e.target.value); const c = cents(e.target.value); if (c !== null) setGst(dollars(gstOnExCents(c))); }} placeholder="Amount ex GST" aria-label="Amount excluding GST" data-testid="job-cost-ex" />
       <input type="text" inputMode="decimal" value={gst} onChange={(e) => setGst(e.target.value)} placeholder="GST" aria-label="GST" />
+      <label style={{ display: "inline-flex", gap: 4, alignItems: "center" }}>
+        <input type="checkbox" checked={cents(gst) === 0} data-testid="job-cost-gst-free"
+          onChange={(e) => { const c = cents(ex); setGst(e.target.checked ? dollars(0) : c !== null ? dollars(gstOnExCents(c)) : ""); }} />
+        GST-free
+      </label>
       <button type="button" className="b sm pri" disabled={busy} data-testid="job-cost-save" onClick={() => {
         const a = cents(ex), g = cents(gst);
         if (a === null || g === null) return;

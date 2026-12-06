@@ -81,4 +81,17 @@ describe("a row is assembled from records, not from a stored status", () => {
     expect(row.wizard?.id).toBe("w1");
     expect(row.pill.label).toBe("Priced · no request");
   });
+
+  it("carries the online-estimate tick and the office mark (Tom, 3 Dec 2026)", () => {
+    expect(LIST_SELECT).toContain("online_estimate");
+    expect(LIST_SELECT).toContain("office_mark");
+    const plain = buildListRow(raw(), deps);
+    expect(plain.onlineEstimate).toBe(false);
+    expect(plain.officeMark).toBeNull();
+    const marked = buildListRow(raw({ online_estimate: true, office_mark: "estimate_booked" }), deps);
+    expect(marked.onlineEstimate).toBe(true);
+    expect(marked.officeMark).toBe("estimate_booked");
+    // An unknown value in the column is no mark, never a made-up pill.
+    expect(buildListRow(raw({ office_mark: "something_else" }), deps).officeMark).toBeNull();
+  });
 });

@@ -3,7 +3,13 @@
  * Step 7). Pure. Gross profit from ACTUAL recorded costs, every line tracing
  * to the rows it adds up (the acceptance: "every line traces to a cost row").
  *
- *   job value ex GST   = the job row's contract (inc GST) less its GST (gst.ts)
+ *   job value ex GST   = the job row's contract (inc GST) less its GST (gst.ts).
+ *                        A WRITE-OFF (20270325) comes off the contract first, so
+ *                        profit drops by the ex-GST value of what was written off.
+ *                        A CASH PRICE (20270326) took only GST off: the cash
+ *                        received is GST exclusive and counts whole, and the rest
+ *                        of the contract is ex-GST'd as before — so the job value
+ *                        ex GST is what it was (to the cent of rounding).
  *   contractor         = the offer on the work order + accepted variation
  *                        deltas (contractorPay.ts) — EXCLUDING GST (⚑P14)
  *   own painters       = labour job costs, approved or paid, PLUS every booked
@@ -33,6 +39,11 @@ export type ProfitExpense = { id: string; amountExCents: number; status: string;
 export type ProfitInput = {
   contractIncCents: number;
   gstRatePct?: number;
+  /** Given up on written-off invoices (inc GST) — the job row's `writtenOffCents`. */
+  writtenOffCents?: number;
+  /** GST taken off for cash, and the cash received with it (GST exclusive) — the job row's figures. */
+  cashPriceCreditCents?: number;
+  cashPriceReceivedCents?: number;
   /** The contractor's offer on the work order (ex GST) and the accepted variation deltas. */
   offerCents: number;
   contractorVariationCents: number;
@@ -70,7 +81,11 @@ const COUNTED = new Set(["recorded", "approved", "paid"]);
 
 export function jobProfit(input: ProfitInput): JobProfit {
   const rate = input.gstRatePct ?? 10;
-  const valueExCents = input.contractIncCents - gstFromIncCents(input.contractIncCents, rate);
+  // What is (or was) charged WITH GST: the contract, less what was written off, less the part
+  // settled at the cash price (the cash received plus the GST taken off it).
+  const cashReceived = input.cashPriceReceivedCents ?? 0;
+  const taxableIncCents = input.contractIncCents - (input.writtenOffCents ?? 0) - (input.cashPriceCreditCents ?? 0) - cashReceived;
+  const valueExCents = taxableIncCents - gstFromIncCents(taxableIncCents, rate) + cashReceived;
   const live = input.costs.filter((c) => COUNTED.has(c.status));
   const labour = live.filter((c) => c.category === "labour" && (c.status === "approved" || c.status === "paid"));
   const materials = live.filter((c) => input.materialsCostIds.has(c.id));

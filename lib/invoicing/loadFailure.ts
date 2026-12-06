@@ -58,6 +58,19 @@ export function paymentsFailure(error: { message?: string; code?: string } | nul
   };
 }
 
+/**
+ * The CREDIT NOTES read failed (20270326). An invoice settled at the cash price
+ * is paid in full only once its credit note is counted — without the read it
+ * shows the GST as still owing, and the job with it.
+ */
+export function creditNotesFailure(error: { message?: string; code?: string } | null): ReadFailure | null {
+  if (!error) return null;
+  return {
+    headline: "Cash price adjustments could not be loaded — invoices paid in cash will show GST still owing.",
+    detail: `${why(error)} Until it loads, an invoice settled at the cash price reads as part paid. Do not chase anyone off this screen.`,
+  };
+}
+
 /** The first failure that has something to say, in order of how badly it misleads. */
 export function firstFailure(...failures: (ReadFailure | null)[]): ReadFailure | null {
   return failures.find((f) => f !== null) ?? null;

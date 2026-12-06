@@ -117,12 +117,12 @@ test.describe("Payments — the full loop, in real roles", () => {
     // ── One press: paid. Undo. Paid again. ──
     const pays = async () => ((await sb.from("payments").select("status").eq("invoice_id", (await invoiceOf("deposit")).id).order("created_at")).data ?? []).map((p) => (p as { status: string }).status);
     await page.goto(`/invoicing/job/${estimateId}`);
-    await panel.locator(".big-act").getByRole("button", { name: /^✓ Paid \$3,300\.00/ }).click();
+    await panel.locator(".big-act").getByRole("button", { name: /^One-click paid \$3,300\.00/ }).click();
     await expect.poll(pays, { timeout: 20_000 }).toEqual(["succeeded"]);
     await page.getByTestId("pm-toast").getByRole("button", { name: "Undo" }).click();
     await expect.poll(pays, { timeout: 20_000 }).toEqual(["reversed"]);
     await page.reload();
-    await panel.locator(".big-act").getByRole("button", { name: /^✓ Paid \$3,300\.00/ }).click();
+    await panel.locator(".big-act").getByRole("button", { name: /^One-click paid \$3,300\.00/ }).click();
     await expect.poll(pays, { timeout: 20_000 }).toEqual(["reversed", "succeeded"]);
     await expect.poll(async () => (await invoiceOf("deposit")).status, { timeout: 20_000 }).toBe("paid");
 

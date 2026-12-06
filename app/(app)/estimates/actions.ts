@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { reportError } from "@/lib/monitoring/report";
+import { officeMarkError } from "@/lib/estimate/officeMark";
 import { buildDuplicate, DUPLICATE_SELECT, type DuplicateSource } from "@/lib/estimate/duplicate";
 
 /**
@@ -154,4 +155,34 @@ export async function duplicateEstimateAction(raw: unknown): Promise<DuplicateRe
 
   revalidatePath("/estimates");
   return { ok: true, id: made.id as string };
+}
+
+/**
+ * Tom, 3 Dec 2026: the office mark — "Estimate booked" / "Not interested" —
+ * set from the estimates list. A mark beside the status, never a status: the
+ * one writer is the definer RPC `estimate_set_office_mark` (20270324), which
+ * checks staff, the value and the accepted rule again. `mark: null` clears.
+ */
+const officeMarkInput = z.object({ estimateId: z.string().uuid(), mark: z.enum(["estimate_booked", "not_interested"]).nullable() });
+
+export type OfficeMarkResult = { ok: true } | { ok: false; message: string };
+
+export async function setOfficeMarkAction(raw: unknown): Promise<OfficeMarkResult> {
+  const parsed = officeMarkInput.safeParse(raw);
+  if (!parsed.success) return { ok: false, message: "Invalid request." };
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("estimate_set_office_mark", { p_estimate_id: parsed.data.estimateId, p_mark: parsed.data.mark });
+  if (error) {
+    reportError(error, { where: "estimates.officeMark", extra: { estimateId: parsed.data.estimateId } });
+    return {
+      ok: false,
+      message: /does not exist|schema cache/i.test(error.message)
+        ? "Marking an estimate needs migration 20270324 run first."
+        : error.code === "42501" ? "You don't have permission to mark estimates." : "Could not save that — try again.",
+    };
+  }
+  const answer = String(data ?? "");
+  if (answer !== "ok") return { ok: false, message: officeMarkError(answer) };
+  revalidatePath("/estimates");
+  return { ok: true };
 }

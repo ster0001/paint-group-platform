@@ -58,6 +58,8 @@ export type TokenPayload = {
   lines: TokenLine[];
   payments: TokenPayment[];
   paid_cents: number;
+  /** 20270326: the cash price adjustment. Absent on a database the migration has not reached. */
+  credit_cents?: number;
   adjusted_contract_cents: number | null;
   previously_invoiced_cents: number | null;
   previous_numbers: string | null;
@@ -123,7 +125,7 @@ export default async function CustomerInvoicePage({
   }
   const entity = entityForBrand(doc.entity ?? {}, invoiceBrand);
   const bank = doc.bank ?? {};
-  const balance = doc.total_inc_cents - doc.paid_cents;
+  const balance = doc.total_inc_cents - Number(doc.credit_cents ?? 0) - doc.paid_cents;
   const open = ["issued", "sent", "viewed", "partially_paid"].includes(doc.status);
 
   // Card payments (§5): only when the office has switched them on in

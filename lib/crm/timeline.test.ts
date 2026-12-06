@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { CRM_EVENT_TYPES } from "./events";
-import { buildTimeline, timelineStamp } from "./timeline";
+import { buildTimeline, discussionRows, timelineStamp } from "./timeline";
 
 const ev = (over: Partial<Parameters<typeof buildTimeline>[0][number]> = {}) => ({
   id: "e1",
@@ -98,5 +98,23 @@ describe("timelineStamp", () => {
 
   it("says nothing rather than 'Invalid Date' when the input is junk", () => {
     expect(timelineStamp("not a date", now)).toBe("");
+  });
+});
+
+describe("discussionRows — Tom, 3 Dec: the discussions at the top of the record", () => {
+  const ev = (id: string, type: string, at: string, payload: Record<string, unknown> = {}) => ({ id, type, payload, occurred_at: at, source: "staff" });
+  it("keeps calls, notes and what the customer wrote, newest first, and leaves the system rows out", () => {
+    const rows = discussionRows(buildTimeline([
+      ev("1", "note_added", "2026-12-01T00:00:00Z", { body: "Wants it done before Christmas" }),
+      ev("2", "estimate_opened", "2026-12-02T00:00:00Z"),
+      ev("3", "call_connected", "2026-12-03T00:00:00Z", { note: "Deciding this week" }),
+      ev("4", "followup_set", "2026-12-03T01:00:00Z"),
+    ]));
+    expect(rows.map((r) => r.id)).toEqual(["3", "1"]);
+    expect(rows[0].detail).toBe("Deciding this week");
+  });
+  it("stops at the limit", () => {
+    const many = Array.from({ length: 10 }, (_, i) => ev(String(i), "note_added", `2026-12-0${(i % 9) + 1}T00:00:00Z`, { body: "x" }));
+    expect(discussionRows(buildTimeline(many), 4)).toHaveLength(4);
   });
 });

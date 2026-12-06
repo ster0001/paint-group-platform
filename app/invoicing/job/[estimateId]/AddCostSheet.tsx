@@ -47,6 +47,7 @@ export default function AddCostSheet({
   const [description, setDescription] = useState("");
   const [totalDollars, setTotalDollars] = useState("");
   const [gstDollars, setGstDollars] = useState("");
+  const [gstFree, setGstFree] = useState(false);
   const [invoiceNo, setInvoiceNo] = useState("");
   const [paidWith, setPaidWith] = useState<"account" | "company_card" | "personal">("account");
 
@@ -63,7 +64,7 @@ export default function AddCostSheet({
     const file = fileRef.current?.files?.[0] ?? null;
     if (!file) { setMessage("Attach the invoice or receipt — no document, no cost."); return; }
     const totalCents = Math.round(Number(totalDollars) * 100);
-    const gstCents = Math.round(Number(gstDollars || "0") * 100);
+    const gstCents = gstFree ? 0 : Math.round(Number(gstDollars || "0") * 100);
     if (!(totalCents > 0) || gstCents < 0 || gstCents >= totalCents) {
       setMessage("Check the amounts — total inc GST, with GST no larger than the total.");
       return;
@@ -137,11 +138,17 @@ export default function AddCostSheet({
               onChange={(e) => {
                 setTotalDollars(e.target.value);
                 const t = Number(e.target.value);
-                if (t > 0 && !gstDollars) setGstDollars((Math.round((t * 100) / 11) / 100).toFixed(2));
+                if (t > 0 && !gstDollars && !gstFree) setGstDollars((Math.round((t * 100) / 11) / 100).toFixed(2));
               }} /></div>
           <div className="field"><label htmlFor="acGst">GST ($)</label>
-            <input id="acGst" className="money" type="number" inputMode="decimal" min={0} step="0.01" value={gstDollars} onChange={(e) => setGstDollars(e.target.value)} /></div>
+            <input id="acGst" className="money" type="number" inputMode="decimal" min={0} step="0.01" value={gstFree ? "0.00" : gstDollars} disabled={gstFree} onChange={(e) => setGstDollars(e.target.value)} /></div>
         </div>
+        {/* Tom, 3 Dec: "tick box to come up to say is this a GST free purchase". */}
+        <label className="field" style={{ display: "flex", gap: 8, alignItems: "center" }}>
+          <input type="checkbox" checked={gstFree} data-testid="add-cost-gst-free"
+            onChange={(e) => { setGstFree(e.target.checked); setGstDollars(e.target.checked ? "0.00" : Number(totalDollars) > 0 ? (Math.round((Number(totalDollars) * 100) / 11) / 100).toFixed(2) : ""); }} />
+          <span>This is a GST-free purchase (no GST on the receipt)</span>
+        </label>
         <div className="field"><label htmlFor="acNo">Their invoice number</label>
           <input id="acNo" type="text" placeholder="Optional — catches duplicates" value={invoiceNo} onChange={(e) => setInvoiceNo(e.target.value)} /></div>
         <div className="field"><label>How was it paid?</label>

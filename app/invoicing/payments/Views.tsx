@@ -7,7 +7,29 @@ import {
 } from "@/lib/invoicing/jobMoney";
 import { Actions, JobCard, Lights, Rail } from "./JobPieces";
 import { OpenJobLink } from "./ActionsClient";
-import { KIND_NAME, SLOT_NAME, STAGE_NAME, dueText, money, oweOf, plural, whatText } from "./labels";
+import { AddMoneyNote } from "./MoneyNotes";
+import { KIND_NAME, PAST_END_TITLE, SLOT_NAME, STAGE_NAME, dueText, money, noteLine, oweOf, pastEndText, plural, whatText } from "./labels";
+
+/** Tom, 3 Dec 2026: the newest dated note on the job ("3 Dec — promised Friday") and the control that adds one. */
+function NoteCell({ row }: { row: JobMoneyRow }) {
+  const line = noteLine(row);
+  return (
+    <>
+      {line ? (
+        <span className="notel" data-testid={`money-note-${row.estimateId}`} title={line}>
+          {line}{row.noteCount > 1 ? <small> · {plural(row.noteCount, "note")}</small> : null}
+        </span>
+      ) : null}
+      <AddMoneyNote estimateId={row.estimateId} />
+    </>
+  );
+}
+
+/** Tom, 3 Dec 2026: past its end date with money still to raise — "Finished Tue 1 Dec — check and invoice". */
+export function PastEndFlag({ row }: { row: JobMoneyRow }) {
+  const text = pastEndText(row);
+  return text ? <span className="pastend" title={PAST_END_TITLE} data-testid={`past-end-${row.estimateId}`}>{text}</span> : null;
+}
 
 /**
  * The Customers block's three views (§4.2, R10): To chase · By job stage ·
@@ -72,12 +94,17 @@ export function BoardView({ rows }: { rows: JobMoneyRow[] }) {
                 const owe = oweOf(r);
                 const what = whatText(r);
                 return (
-                  <OpenJobLink key={r.estimateId} className={`mini h-${r.health}`} estimateId={r.estimateId}>
-                    <div className="a">{r.address.split(",")[0]}</div>
-                    <div className="c">{r.customer || r.woRef}</div>
-                    <div className="l"><Lights row={r} /><span className="o">{owe.amount ? <span className={`owe sm ${owe.state}`}>{owe.amount}</span> : r.section === "paid_in_full" ? <span className="okc">✓</span> : null}</span></div>
-                    <div className={`w ${r.healthTone === "need" || r.healthTone === "noinv" ? "need" : r.healthTone === "over" ? "over" : ""}`}>{what}</div>
-                  </OpenJobLink>
+                  // The card opens the job; the note line sits under the link, not inside it (a control cannot live in an anchor).
+                  <div key={r.estimateId} className={`mini h-${r.health}`} data-estimate={r.estimateId}>
+                    <OpenJobLink className="mini-in" estimateId={r.estimateId}>
+                      <div className="a">{r.address.split(",")[0]}</div>
+                      <div className="c">{r.customer || r.woRef}</div>
+                      <div className="l"><Lights row={r} /><span className="o">{owe.amount ? <span className={`owe sm ${owe.state}`}>{owe.amount}</span> : r.section === "paid_in_full" ? <span className="okc">✓</span> : null}</span></div>
+                      <div className={`w ${r.healthTone === "need" || r.healthTone === "noinv" ? "need" : r.healthTone === "over" ? "over" : ""}`}>{what}</div>
+                      <PastEndFlag row={r} />
+                    </OpenJobLink>
+                    <div className="nt"><NoteCell row={r} /></div>
+                  </div>
                 );
               })}
             </section>
@@ -108,11 +135,12 @@ function Row({ row }: { row: JobMoneyRow }) {
   const paid = row.section === "paid_in_full";
   return (
     <div className={`tr${row.health === "over" ? " isover" : ""}`} data-estimate={row.estimateId}>
-      <div className="td jb"><div className="a"><OpenJobLink estimateId={row.estimateId}>{row.address}</OpenJobLink> <BrandPill brand={row.brand} className="chip" /></div><div className="c">{row.customer || row.woRef}</div></div>
+      <div className="td jb"><div className="a"><OpenJobLink estimateId={row.estimateId}>{row.address}</OpenJobLink> <BrandPill brand={row.brand} className="chip" /></div><div className="c">{row.customer || row.woRef}</div><PastEndFlag row={row} /></div>
       <div className="td st"><b>{STAGE_NAME[row.lane]}</b><Rail row={row} /></div>
       <div className="td"><Cell row={row} k="deposit" /></div>
       <div className="td"><Cell row={row} k="progress" /></div>
       <div className="td"><Cell row={row} k="final" /></div>
+      <div className="td nt"><span className="lbl">Notes</span><NoteCell row={row} /></div>
       <div className={`td ow${paid ? " zero" : ""}`}>{paid ? "✓ Paid in full" : money(row.balanceCents)}</div>
       <div className="td ac"><Actions row={row} small /></div>
     </div>
@@ -134,7 +162,7 @@ export function TableView({ rows, filter, showPaid, href }: { rows: JobMoneyRow[
         ))}
       </div>
       <div className="tbl">
-        <div className="tr head"><div>Job</div><div>Job stage</div><div>Deposit</div><div>Progress</div><div>Final</div><div style={{ textAlign: "right" }}>Still owing</div><div /></div>
+        <div className="tr head"><div>Job</div><div>Job stage</div><div>Deposit</div><div>Progress</div><div>Final</div><div>Notes</div><div style={{ textAlign: "right" }}>Still owing</div><div /></div>
         {overdue.length ? (
           <>
             <div className="tr grp red">Overdue<span>{plural(overdue.length, "job")}, <b>{money(totalOverdueCents(overdue))}</b></span></div>
