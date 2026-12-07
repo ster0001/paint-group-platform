@@ -6,9 +6,10 @@ import { test } from "../helpers";
  *  1. robots.txt on the Paint Home host is Paint Home's (its own sitemap URL;
  *     Disallow everything while PAINTHOME_INDEXABLE is unset), and the
  *     platform host's robots is the platform's
- *  2. the Paint Home sitemap lists its own pages only — never a job page,
- *     whose canonical is Paint Group's (⚑ P9); the homes sitemap still lists
- *     its job pages
+ *  2. the Paint Home sitemap lists its own pages only. Since P9 was replaced
+ *     (29 Nov 2026) a job ticked "show on Paint Home" is one of them: its page
+ *     and canonical are Paint Home's, so it is in this sitemap and NOT in
+ *     Paint Group's. A job page is never in both.
  * The full list (home, /work, the three legal pages) and the check of each
  * address against its page's metadata is e2e/marketing/painthome-seo.spec.ts.
  */
@@ -44,10 +45,13 @@ test.describe("Paint Home — launch plumbing (session 6)", () => {
     const xml = await ph.text();
     expect(xml).toContain("<loc>https://painthome.com.au/</loc>");
     expect(xml).toContain("<loc>https://painthome.com.au/work</loc>");
-    expect(xml).not.toMatch(/\/work\/[a-z0-9-]+<\/loc>/);
     expect(xml).not.toContain("paintgroup");
-    const pg = await request.get(`${baseURL}/sitemap.xml`);
-    expect(await pg.text()).not.toContain("painthome");
+    const pgXml = await (await request.get(`${baseURL}/sitemap.xml`)).text();
+    expect(pgXml).not.toContain("painthome");
+    // A job page has one home. Whatever jobs the Paint Home sitemap names (the ticked ones; the test
+    // project may hold none or several), the Paint Group sitemap names none of them.
+    const jobs = [...xml.matchAll(/<loc>https:\/\/painthome\.com\.au(\/work\/[a-z0-9-]+)<\/loc>/g)].map((m) => m[1]);
+    for (const path of jobs) expect(pgXml, `${path} is in both sitemaps`).not.toContain(`${path}</loc>`);
   });
 
   /**
