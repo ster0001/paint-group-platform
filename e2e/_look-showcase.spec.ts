@@ -11,6 +11,9 @@ const OUT = process.env.LOOK_OUT ?? "/tmp";
 test("look: showcase editor + preview", async ({ page }) => {
   test.skip(!staff || !db, "needs staff creds + service key");
   const run = randomBytes(3).toString("hex");
+  // A look that stops half-way must not leave its published job behind: one did (look-2921a4, 2 Dec 2026)
+  // and sat in the test project's sitemaps. The row goes whether the look finishes or not.
+  try {
   await page.setViewportSize({ width: 1400, height: 1000 });
   await signIn(page, staff!, /\/(home|estimates)/);
   await page.goto("/settings/showcase/new");
@@ -60,5 +63,8 @@ test("look: showcase editor + preview", async ({ page }) => {
   await page.getByTestId("showcase-preview-sheet").locator(".mk").evaluate((el) => { el.parentElement!.scrollTop = 700; });
   await page.waitForTimeout(600);
   await page.screenshot({ path: `${OUT}/look-editor-sheet-mobile-2.png` });
-  await db!.from("showcase_jobs").delete().eq("slug", `look-${run}`);
+  } finally {
+    const { error } = await db!.from("showcase_jobs").delete().eq("slug", `look-${run}`);
+    if (error) throw new Error(`look-showcase clean-up: ${error.message}`);
+  }
 });
