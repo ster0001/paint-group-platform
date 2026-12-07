@@ -31,4 +31,10 @@ Automatic lines are `via = 'auto'`. The six reads that ask "has a person replied
 
 Manual test: `docs/manual-tests/wizard-live-chat-6dec.md`.
 
+## Added 8 Dec — the staff chat pop-up
+
+Tom: "the chat function at our end with the beeping noise". `office_lead_details` is now one of the alert keys `/api/agent/inbox` turns into a dock row, so the pop-up chimes on a new online enquiry and the office answers from there. The spec answers from the pop-up instead of writing the line directly.
+
+Production: `20270328000000_wizard_live_chat_auto_lines.sql` is in the ledger (applied 7 Dec 20:28Z, read back 8 Dec).
+
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
