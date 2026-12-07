@@ -34,3 +34,12 @@ Needs migration `20270328000000_wizard_live_chat_auto_lines.sql` applied first.
 
 ## 6 · Wording and switches
 Settings → Automations: "New online enquiry — details given, range shown", "Lead — welcome on the chat when the range shows" and "Chat — we are offline" each have their wording and an on/off switch. Switch the welcome off, start a new online quote: no Chat button appears on the range until somebody writes.
+
+
+## Added 8 Dec — the staff chat pop-up
+
+1. Stay signed in as staff on any screen with the chat pop-up, sound on.
+2. In a private window, fill in the online quote with a name, mobile and email until the range shows.
+3. Within about 10 seconds the pop-up should chime and show **New online enquiry — just got their range** with that name.
+4. Press the row, type a message and send. In the private window the Chat button should show it within a few seconds.
+5. Answer from the private window; the pop-up chimes again with the reply.

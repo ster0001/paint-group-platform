@@ -127,8 +127,16 @@ async function estimateChatRows(db: NonNullable<ReturnType<typeof agentDb>>, sin
  * office sent (never an automatic one), a call logged, a time offered or a
  * visit booked.
  */
-const ALERT_KEYS = ["office_lead_help", "office_visit_request", "office_call_request"] as const;
-const ALERT_WORDS: Record<(typeof ALERT_KEYS)[number], string> = { office_lead_help: "Needs help", office_visit_request: "Visit request", office_call_request: "Call request" };
+/**
+ * Tom, 8 Dec 2026: "the chat function at our end with the beeping noise" — a
+ * customer who has just given their details and been shown a range is a row
+ * too (`office_lead_details`, fired by lib/estimates/autoChat.ts), so the
+ * dock pops and chimes and the office can talk to them while they are still
+ * on the page. That alert is keyed on the ESTIMATE, not on a crm_events row.
+ */
+const LEAD_DETAILS = "office_lead_details";
+const ALERT_KEYS = ["office_lead_help", "office_visit_request", "office_call_request", LEAD_DETAILS] as const;
+const ALERT_WORDS: Record<(typeof ALERT_KEYS)[number], string> = { office_lead_help: "Needs help", office_visit_request: "Visit request", office_call_request: "Call request", office_lead_details: "New online enquiry — just got their range" };
 const ANSWERS = ["message_out", "call_connected", "visit_request_answered", "visit_booked"];
 
 async function requestAlertRows(db: NonNullable<ReturnType<typeof agentDb>>, already: InboxRow[]): Promise<InboxRow[]> {
@@ -139,10 +147,16 @@ async function requestAlertRows(db: NonNullable<ReturnType<typeof agentDb>>, alr
   type F = { id: string; event_key: (typeof ALERT_KEYS)[number]; entity_id: string; created_at: string };
   const alerts = (fired ?? []) as F[];
   if (alerts.length === 0) return [];
-  const { data: evs, error: vErr } = await db.from("crm_events").select("id, estimate_id, payload").in("id", alerts.map((a) => a.entity_id));
-  if (vErr) throw vErr;
   type V = { id: string; estimate_id: string | null; payload: { note?: string; page?: string } | null };
-  const eventOf = new Map(((evs ?? []) as V[]).map((v) => [v.id, v]));
+  const eventIds = alerts.filter((a) => a.event_key !== LEAD_DETAILS).map((a) => a.entity_id);
+  let evRows: V[] = [];
+  if (eventIds.length > 0) {
+    const { data: evs, error: vErr } = await db.from("crm_events").select("id, estimate_id, payload").in("id", eventIds);
+    if (vErr) throw vErr;
+    evRows = (evs ?? []) as V[];
+  }
+  const eventOf = new Map(evRows.map((v) => [v.id, v]));
+  for (const a of alerts) if (a.event_key === LEAD_DETAILS) eventOf.set(a.entity_id, { id: a.entity_id, estimate_id: a.entity_id, payload: null });
   const inInbox = new Set(already.map((r) => r.estimateId));
   // Newest alert per estimate, for estimates not already in the inbox.
   const newest = new Map<string, { alert: F; event: V }>();

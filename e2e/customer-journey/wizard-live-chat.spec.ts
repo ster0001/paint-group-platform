@@ -1,7 +1,7 @@
 import { expect } from "@playwright/test";
 import { randomBytes } from "node:crypto";
 import { serviceClient } from "../fixtures/woLoop";
-import { credentials, test, userIdFor } from "../helpers";
+import { credentials, signIn, test, userIdFor } from "../helpers";
 import { driveNoPlanWizard } from "./drive";
 import { officeOpenAt } from "../../lib/messaging/officeHours";
 
@@ -21,10 +21,9 @@ import { officeOpenAt } from "../../lib/messaging/officeHours";
  *   5. Out of hours the customer's message is answered by ONE stored "we are
  *      offline" line, however many messages they send; in hours by none.
  *
- * The office's line in (4) is written straight onto the thread: the staff
- * screens that write it (the estimate's Chat tab, the chat pop-up) have their
- * own specs (estimate-ask-chat, reach-and-chat) — what is new here is that the
- * WIZARD shows it. Everything hangs off the anonymous user this run created,
+ * The office's line in (4) is written from the staff chat pop-up, where the
+ * new enquiry is a row (Tom, 8 Dec: "the chat function at our end with the
+ * beeping noise"). Everything hangs off the anonymous user this run created,
  * which the runner's teardown removes; the staff login's routing is put back.
  */
 const db = serviceClient();
@@ -86,8 +85,8 @@ test.describe("Wizard live chat + the new-enquiry alert (Tom, 6 Dec 2026)", () =
     }
   });
 
-  test("the range brings a welcome line, tells the office by email and text, and the office's next line arrives live", async ({ page }) => {
-    test.setTimeout(300_000);
+  test("the range brings a welcome line, tells the office by email and text, and the office's next line arrives live", async ({ page, browser }) => {
+    test.setTimeout(360_000);
     const mobile = `04${String(Math.floor(Math.random() * 1e8)).padStart(8, "0")}`;
     const email = `live.chat.${run}@example.com`;
     await driveNoPlanWizard(page, { stopAtReveal: true, suburb: "Glen Waverley", postcode: "3150", email, mobile, contactName: `Livia Chat${run}` });
@@ -140,8 +139,24 @@ test.describe("Wizard live chat + the new-enquiry alert (Tom, 6 Dec 2026)", () =
     await page.getByTestId("est-chat-close").click();
     await expect(page.getByTestId("est-chat-badge")).toHaveCount(0);
     const line = `Hi Livia, are the ceilings in? ${run}`;
-    const wrote = await db!.from("estimate_messages").insert({ estimate_id: estimateId, direction: "staff", body: line, author_name: "Josh" });
-    if (wrote.error) throw wrote.error;
+    // Tom, 8 Dec: "the chat function at our end with the beeping noise" — the new enquiry is a
+    // row in the staff chat pop-up, and the office answers from there.
+    const staffCtx = await browser.newContext();
+    try {
+      const sp = await staffCtx.newPage();
+      await signIn(sp, staff!, /\/(home|dashboard|crm|estimates|pc)/);
+      await sp.goto("/crm/today");
+      const row = sp.getByTestId("dock-row").filter({ hasText: `Chat${run}` });
+      await expect(row).toBeVisible({ timeout: 40_000 });
+      await expect(row).toContainText("New online enquiry");
+      await row.click();
+      await expect(sp.getByTestId("dock-log")).toContainText("Hi Livia,", { timeout: 20_000 });
+      await sp.getByTestId("dock-input").fill(line);
+      await sp.getByTestId("dock-send").click();
+      await expect(sp.getByTestId("dock-msg-staff").filter({ hasText: line })).toBeVisible({ timeout: 20_000 });
+    } finally {
+      await staffCtx.close();
+    }
     await expect(page.getByTestId("est-chat-teaser")).toContainText(line, { timeout: 20_000 });
     await expect(page.getByTestId("est-chat-badge")).toHaveText("1");
     await page.getByTestId("est-chat-bubble").click();
