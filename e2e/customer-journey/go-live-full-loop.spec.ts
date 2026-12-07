@@ -2,7 +2,7 @@ import { expect, type Locator, type Page } from "@playwright/test";
 import { randomBytes } from "node:crypto";
 import { test } from "../helpers";
 import { serviceClient } from "../fixtures/woLoop";
-import { MONEY_RANGE, driveMobileQuickLook, driveNoPlanWizard, fillQuickAddress, gateDoor, openQuickLook, passOtpIfShown, quickNext } from "./drive";
+import { ensureSurfacesTicked, MONEY_RANGE, driveMobileQuickLook, driveNoPlanWizard, fillQuickAddress, gateDoor, openQuickLook, passOtpIfShown, quickNext } from "./drive";
 
 /**
  * Go-live brief Session 6 (C4) — the public path, end to end, as an ANONYMOUS customer:
@@ -168,6 +168,7 @@ test.describe("Go-live S6 — the public path end to end, on a phone", () => {
     await at(page, "job");
     await page.getByTestId("ql-scope-trims_doors").tap();
     await at(page, "surfaces");
+    await ensureSurfacesTicked(page);
     await quickNext(page);
     await at(page, "rooms");
     // keep one room only: untick every listed room but the first

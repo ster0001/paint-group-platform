@@ -1,7 +1,7 @@
 import { test, expect, devices, type Page } from "@playwright/test";
 import { stepsFor, type QuickLook } from "../../lib/wizard/quick-look";
 import { STEP_LABELS } from "../../app/wizard/stepRail";
-import { driveNoPlanWizard, fillQuickAddress, openQuickLook, openScopeEditor, passGateIfShown, quickNext, MONEY_RANGE, answerOutsideQuick, openTalk, lookAtEverySide, onMobileShell, tightenToScope, setParts, gateDoor } from "./drive";
+import { ensureSurfacesTicked, driveNoPlanWizard, fillQuickAddress, openQuickLook, openScopeEditor, passGateIfShown, quickNext, MONEY_RANGE, answerOutsideQuick, openTalk, lookAtEverySide, onMobileShell, tightenToScope, setParts, gateDoor } from "./drive";
 
 /**
  * Wizard UI refresh, S1 — the shell, on every path (brief §7.1, §7.7, §10).
@@ -44,6 +44,7 @@ async function toSurfaces(page: Page) {
   await expect(page.locator("[data-mobile-screen='job']")).toBeVisible({ timeout: 10_000 });
   await page.getByTestId("ql-scope-whole").click();
   await expect(page.locator("[data-mobile-screen='surfaces']")).toBeVisible({ timeout: 10_000 });
+  await ensureSurfacesTicked(page);
 }
 
 const home = (jobType: QuickLook["jobType"]) => (gate: boolean) => stepsFor(jobType, "house", "areas", "range", "whole", gate);
@@ -192,6 +193,7 @@ test.describe("UI refresh S1 · the shell's layout contract", () => {
     await expect(page.locator("[data-mobile-screen='job']")).toBeVisible({ timeout: 20_000 });
     await page.getByTestId("ql-scope-whole").click();
     await expect(page.locator("[data-mobile-screen='surfaces']")).toBeVisible({ timeout: 20_000 });
+    await ensureSurfacesTicked(page);
     const nav = (await page.getByTestId("wzm-foot").boundingBox())!;
     expect(nav.y + nav.height, "the bar sits on the bottom edge").toBeGreaterThanOrEqual(844 - 1);
     expect(nav.y + nav.height).toBeLessThanOrEqual(844 + 1);
@@ -228,7 +230,8 @@ test.describe("UI refresh S2 · the live picture and Your job so far (home, insi
       await expect(page.getByTestId("ql-picture")).toHaveAttribute("data-picture", "live");
       const order = await page.getByTestId("ql-surfaces").locator("[data-testid^='ql-surface-']")
         .evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.testid!.replace("ql-surface-", "")));
-      expect(order).toEqual(["walls", "ceilings", "skirting", "doors", "windows"]);
+      expect(order).toEqual(["walls", "ceilings", "skirting", "doors", "windows", "all"]); // "Everything" is the last chip (8 Dec 2026)
+      order.pop();
       const live = page.getByTestId("pic-live");
       for (const s of order) {
         await expect(live.locator(`[data-surf='${s}']`)).toHaveAttribute("data-on", "true");
@@ -353,6 +356,7 @@ test.describe("UI refresh · on a real phone (iPhone 13 emulation) no screen is 
     await at("job");
     await page.getByTestId("ql-scope-whole").click();
     await at("surfaces");
+    await ensureSurfacesTicked(page);
     await quickNext(page);
     await at("rooms");
     await quickNext(page);

@@ -1,5 +1,5 @@
 import { expect, type Page } from "@playwright/test";
-import { setParts, boldNoIfAsked } from "./drive";
+import { ensureSurfacesTicked, setParts, boldNoIfAsked } from "./drive";
 import { randomBytes } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import { test } from "../helpers";
@@ -74,6 +74,7 @@ test.describe("Wizard mobile v5 — the live strip, thumbnail and roller (sessio
     await at(page, "job");
     await page.getByTestId("ql-scope-whole").tap();
     await at(page, "surfaces");
+    await ensureSurfacesTicked(page);
   };
 
   test("1 · the strip: a 76 × 52 thumbnail, the ribbon and a chevron, the ribbon reading the answers so far", async ({ page }) => {
@@ -104,6 +105,7 @@ test.describe("Wizard mobile v5 — the live strip, thumbnail and roller (sessio
     await expect(thumb(page)).toHaveAttribute("data-two", "true");
     await page.getByTestId("ql-scope-whole").tap();
     await at(page, "surfaces");
+    await ensureSurfacesTicked(page);
     await expect(page.getByTestId("wzm-ribbon-1")).toHaveText("Inside · House · 3 bed · Two storeys · Whole interior");
     await expect(page.getByTestId("wzm-ribbon-2")).toHaveText("5 surfaces ticked · tap to see");
     await expect(thumb(page)).toHaveAttribute("data-painted", "true");
@@ -216,6 +218,7 @@ test.describe("Wizard mobile v5 — the live strip, thumbnail and roller (sessio
     await shot(page, "two-storeys");
     await page.getByTestId("ql-scope-whole").tap();
     await at(page, "surfaces");
+    await ensureSurfacesTicked(page);
     await page.getByTestId("ql-next").tap();
     await at(page, "rooms");
     await page.getByTestId("ql-next").tap();

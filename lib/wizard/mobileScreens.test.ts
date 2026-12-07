@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { DEFAULT_QUICK_LOOK, stepsFor, type QuickLook } from "./quick-look";
 import {
   applyColourChoice, applyJobChoice, colourChoiceOf, detailsReady, mobileProgress, mobileScreensFor,
-  roomChips, surfaceChips, surfacesTicked, toggleListedRoom, toggleSurface,
+  roomChips, surfaceChips, surfacesTicked, toggleListedRoom, toggleSurface, toggleAllSurfaces,
 } from "./mobileScreens";
 import type { ExteriorV2, ExteriorV2Side } from "./state";
 import { extraSizeRows, extraSizesWithDefaults, paintParts, paintScreenParts, sideOfScreen, sideStatusLine } from "./mobileScreens";
@@ -72,30 +72,39 @@ describe("the progress bar (§2.1)", () => {
 });
 
 describe("the answers map onto the quick look (§2.6 — the data model is unchanged)", () => {
-  it("the whole interior ticks the five surfaces; Doors, windows and trims pre-ticks skirtings, doors and windows (the architraves ride with the doors)", () => {
+  it("a job choice starts every surface UNTICKED; the customer ticks what they want (Tom, 8 Dec 2026)", () => {
     const whole = q({ ...applyJobChoice("whole", ["Bed 1", "Bed 2", "Living room"]) });
-    expect(surfaceChips(whole).map((c) => `${c.key}:${c.on ? 1 : 0}`)).toEqual(["walls:1", "ceilings:1", "skirting:1", "doors:1", "windows:1"]);
+    expect(surfaceChips(whole).map((c) => `${c.key}:${c.on ? 1 : 0}`)).toEqual(["walls:0", "ceilings:0", "skirting:0", "doors:0", "windows:0"]);
+    expect(whole.surfacesPicked).toBe(true);
+    expect(surfacesTicked(whole)).toBe(0);
+    expect(whole.changing).toEqual({ walls: false, ceilings: false, trims: false, windows: false });
     expect(whole.rooms).toBeNull();
     const trims = q({ ...applyJobChoice("trims_doors", ["Bed 1", "Bed 2", "Living room"]) });
-    expect(surfaceChips(trims).filter((c) => c.on).map((c) => c.key)).toEqual(["skirting", "doors", "windows"]);
-    expect(trims.excluded).toEqual([]);
-    expect(surfacesTicked(trims)).toBe(3);
-    // unticking the doors takes the architraves with it, and ticking them back brings them back
-    const noDoors = q({ ...whole, ...toggleSurface(whole, "doors") });
-    expect(noDoors.excluded).toEqual(["doors", "architraves"]);
-    expect(q({ ...noDoors, ...toggleSurface(noDoors, "doors") }).excluded).toEqual([]);
+    expect(surfaceChips(trims).map((c) => `${c.key}:${c.on ? 1 : 0}`)).toEqual(["skirting:0", "doors:0", "windows:0"]);
+    // walls and ceilings only has no surfaces screen, so nothing is excluded
+    expect(q({ ...applyJobChoice("walls_ceilings", []) }).excluded).toEqual([]);
+    // ticking the doors brings the architraves with them, and the colour tile follows
+    const doors = q({ ...whole, ...toggleSurface(whole, "doors") });
+    expect([...doors.excluded].sort()).toEqual(["ceilings", "skirting", "walls", "windows"]);
+    expect(doors.changing.trims).toBe(true);
+    expect(q({ ...doors, ...toggleSurface(doors, "doors") }).excluded.sort()).toEqual([...whole.excluded].sort());
+    // "Everything" ticks the lot in one tap, and unticks the lot when they already are
+    const all = q({ ...whole, ...toggleAllSurfaces(whole) });
+    expect(all.excluded).toEqual([]);
+    expect(surfacesTicked(all)).toBe(5);
+    expect(surfacesTicked(q({ ...all, ...toggleAllSurfaces(all) }))).toBe(0);
   });
-  it("the surfaces screen says a tap takes a surface OUT — every chip starts ticked (Tom, 8 Dec 2026)", () => {
+  it("the surfaces screen asks for what the customer WANTS (Tom, 8 Dec 2026)", () => {
     const screen = mobileScreensFor(stepsFor("interior", "house", "areas", "range", "whole", true), q({ ...applyJobChoice("whole", []) })).find((x) => x.id === "surfaces");
-    expect(screen?.sub).toBe("Everything is included. Tap anything you don't want painted.");
-    expect(screen?.sub).not.toMatch(/paint in/);
+    expect(screen?.heading).toBe("What do you want painted?");
+    expect(screen?.sub).toBe("Tap everything you want painted.");
   });
   it("Some rooms pre-ticks the first two rooms only (§2.3)", () => {
     const some = q({ ...applyJobChoice("some_rooms", ["Bed 1", "Bed 2", "Living room", "Kitchen / Meals"]) });
     expect(some.rooms).toEqual(["Bed 1", "Bed 2"]);
   });
   it("a surface chip unticks into `excluded` and the colour tiles follow", () => {
-    const next = q({ ...applyJobChoice("whole", []), ...toggleSurface(q(), "ceilings") });
+    const next = q({ scope: "whole", excluded: [], ...toggleSurface(q(), "ceilings") });
     expect(next.excluded).toEqual(["ceilings"]);
     expect(next.changing.ceilings).toBe(false);
     expect(surfacesTicked(next)).toBe(4);

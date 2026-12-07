@@ -2,7 +2,7 @@ import { expect, type Page } from "@playwright/test";
 import { randomBytes } from "node:crypto";
 import { test } from "../helpers";
 import { serviceClient } from "../fixtures/woLoop";
-import { fillQuickAddress, gateDoor, openQuickLook, passOtpIfShown, quickNext } from "./drive";
+import { ensureSurfacesTicked, fillQuickAddress, gateDoor, openQuickLook, passOtpIfShown, quickNext } from "./drive";
 
 /**
  * Go-live brief Session 5 — the quote adds up, and copy (H1, H3, H5, M8–M12; D4, D5, D7), as an anonymous customer on
@@ -58,6 +58,7 @@ test.describe("Go-live S5 — the quote adds up, and copy", () => {
     await at(page, "job");
     await page.getByTestId("ql-scope-whole").tap();
     await at(page, "surfaces");
+    await ensureSurfacesTicked(page);
     await quickNext(page);
     await at(page, "rooms");
     await quickNext(page);

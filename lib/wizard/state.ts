@@ -250,6 +250,8 @@ export const wizardStateShapeSchema = z.object({
     changing: z.object({ walls: z.boolean(), ceilings: z.boolean(), trims: z.boolean(), windows: z.boolean().default(true) }).default({ walls: true, ceilings: false, trims: false, windows: true }),
     /** Tom, 14 Sep (evening): "anything NOT being painted?" — ticked on the job screen after the preset. */
     excluded: z.array(z.enum(["walls", "ceilings", "cornices", "doors", "architraves", "skirting", "windows"])).default([]),
+    /** Tom, 8 Dec 2026: the customer has been through the job choice that starts the surfaces UNTICKED — absent on every older draft. */
+    surfacesPicked: z.boolean().optional(),
     bold: z.boolean().default(false),
     /** Tom, 15 Sep: WHICH of the changing groups go much lighter / bold — asked right after "Yes". */
     boldGroups: z.array(z.enum(["walls", "ceilings", "trims", "windows"])).default([]),

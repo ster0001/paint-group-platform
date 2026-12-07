@@ -51,9 +51,8 @@ const WORDS: Record<WordedScreenId, { heading: string; sub: string }> = {
   beds: { heading: "How many bedrooms?", sub: "This builds your room list for you." },
   storeys: { heading: "One storey or two?", sub: "Two adds the stairwell and upper hall." },
   job: { heading: "What's the job?", sub: "Coats and preparation come from this." },
-  // Tom, 8 Dec 2026: every chip starts ticked, so the line says what a tap DOES — it takes the surface out. The old
-  // "Tap a surface and watch it paint in" had customers tapping what they wanted and switching it off.
-  surfaces: { heading: "What's being painted?", sub: "Everything is included. Tap anything you don't want painted." },
+  // Tom, 8 Dec 2026: every chip starts UNTICKED and the customer ticks what they want (applyJobChoice).
+  surfaces: { heading: "What do you want painted?", sub: "Tap everything you want painted." },
   rooms: { heading: "We're painting these rooms", sub: "We've guessed from the bedrooms. Untick any, add any." },
   colours: { heading: "Colours?", sub: "Still deciding is fine." },
   // Go-live S5 (M8, ⚑ D7): the laptop's bold question, on the phone too — a big change in colour earns the undercoat.
@@ -229,8 +228,11 @@ export const JOB_CHOICES: Array<{ value: ScopePreset; label: string; hint: strin
  * of the door to a customer); "Some rooms" pre-ticks the first two rooms (§2.3).
  */
 export function applyJobChoice(scope: ScopePreset, roomNames: readonly string[]): Partial<QuickLook> {
-  const excluded: InteriorExcludable[] = [];
-  return { scope, excluded, changing: changingForScope(scope, excluded), rooms: scope === "some_rooms" ? roomNames.slice(0, 2) : null };
+  // Tom, 8 Dec 2026: the surfaces start UNTICKED and the customer ticks what they want — "that's what customers are
+  // expecting". Pre-ticked chips with "tap to paint in" had them tapping what they wanted and switching it off.
+  // A job with no surfaces screen (walls and ceilings only) has nothing to tick, so nothing is excluded.
+  const excluded: InteriorExcludable[] = exclusionOptions(scope).map((o) => o.value);
+  return { scope, excluded, surfacesPicked: true, changing: changingForScope(scope, excluded), rooms: scope === "some_rooms" ? roomNames.slice(0, 2) : null };
 }
 
 /** §3.2 / §2.6 — the five surface chips, in the order a person thinks about a room; ticked = painted (the state is still `excluded`). The architraves ride with the doors. */
@@ -242,6 +244,12 @@ const SURFACE_LABEL: Record<InteriorExcludable, string> = {
 export function surfaceChips(q: Pick<QuickLook, "scope" | "excluded">): Array<{ key: InteriorExcludable; label: string; on: boolean }> {
   const offered = exclusionOptions(q.scope).map((o) => o.value);
   return SURFACE_ORDER.filter((k) => offered.includes(k)).map((key) => ({ key, label: SURFACE_LABEL[key], on: !(q.excluded ?? []).includes(key) }));
+}
+/** "Everything": every chip on in one tap — or all off again when they already are. */
+export function toggleAllSurfaces(q: Pick<QuickLook, "scope" | "excluded">): Partial<QuickLook> {
+  const allOn = surfaceChips(q).every((c) => c.on);
+  const excluded: InteriorExcludable[] = allOn ? exclusionOptions(q.scope).map((o) => o.value) : [];
+  return { excluded, changing: changingForScope(q.scope, excluded) };
 }
 export function toggleSurface(q: Pick<QuickLook, "scope" | "excluded">, key: InteriorExcludable): Partial<QuickLook> {
   const cur = q.excluded ?? [];

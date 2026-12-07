@@ -40,6 +40,8 @@ export type QuickLook = {
   changing: { walls: boolean; ceilings: boolean; trims: boolean; windows: boolean };
   /** Tom, 14 Sep (evening): the surfaces the customer ticked as NOT being painted, after the preset. */
   excluded: InteriorExcludable[];
+  /** Tom, 8 Dec 2026: set once the job choice has started the surfaces unticked (see applyJobChoice). */
+  surfacesPicked?: boolean;
   /** "Any of them going much lighter, or a bold colour?" */
   bold: boolean;
   /** Tom, 15 Sep: "Which ones?" — the changing groups the bold answer is about. */

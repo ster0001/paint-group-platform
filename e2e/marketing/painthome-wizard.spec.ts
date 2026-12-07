@@ -2,7 +2,7 @@ import { expect, type Page } from "@playwright/test";
 import { randomBytes } from "node:crypto";
 import { test } from "../helpers";
 import { serviceClient } from "../fixtures/woLoop";
-import { passGateIfShown, quickNext } from "../customer-journey/drive";
+import { ensureSurfacesTicked, passGateIfShown, quickNext } from "../customer-journey/drive";
 
 /**
  * Paint Home brief §5 AC — the same wizard, two doors shut, as an anonymous
@@ -89,6 +89,7 @@ test.describe("Paint Home — the wizard brand branch (session 3)", () => {
     await expect(page.locator("[data-mobile-screen='job']")).toBeVisible({ timeout: 20_000 });
     await page.getByTestId("ql-scope-whole").tap();
     await expect(page.locator("[data-mobile-screen='surfaces']")).toBeVisible({ timeout: 20_000 });
+    await ensureSurfacesTicked(page);
     await quickNext(page);
     await expect(page.locator("[data-quick-step='rooms']")).toBeVisible({ timeout: 30_000 });
     await quickNext(page);

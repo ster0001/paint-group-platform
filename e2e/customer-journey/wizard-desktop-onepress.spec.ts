@@ -2,7 +2,7 @@ import { expect, type Page } from "@playwright/test";
 import { randomBytes } from "node:crypto";
 import { test } from "../helpers";
 import { serviceClient } from "../fixtures/woLoop";
-import { fillQuickAddress, openQuickLook, passOtpIfShown } from "./drive";
+import { ensureSurfacesTicked, fillQuickAddress, openQuickLook, passOtpIfShown } from "./drive";
 
 /**
  * Desktop one-press (addendum to wizard mobile v5, Tom 5 Nov 2026; the
@@ -111,6 +111,7 @@ test.describe("Desktop one-press — the laptop takes the phone's screens (adden
     await expect(page.getByTestId("ql-scope-walls_ceilings"), "the phone's three jobs").toHaveCount(0);
     await page.getByTestId("ql-scope-whole").click();
     await at(page, "surfaces");
+    await ensureSurfacesTicked(page);
     await expect(page.getByTestId("ql-next")).toHaveText("Continue");
     await expect(page.getByTestId("ql-picture-note")).toHaveText("5 surfaces ticked");
     await page.getByTestId("ql-next").click();
@@ -231,10 +232,12 @@ test.describe("Desktop one-press — the laptop takes the phone's screens (adden
     await expect(page.getByTestId("wzm-keys")).toContainText("3");
     await page.keyboard.press("1"); // the whole interior
     await at(page, "surfaces");
+    await ensureSurfacesTicked(page);
     await expect(page.getByTestId("wzm-keys")).toContainText("Enter");
     // a digit on a chips screen picks nothing
     await page.keyboard.press("1");
     await at(page, "surfaces");
+    await ensureSurfacesTicked(page);
     for (const k of ["walls", "ceilings", "skirting", "doors", "windows"]) await expect(page.getByTestId(`ql-surface-${k}`)).toHaveAttribute("aria-pressed", "true");
     await page.keyboard.press("Enter");
     await at(page, "rooms");
@@ -282,6 +285,7 @@ test.describe("Desktop one-press — the laptop takes the phone's screens (adden
     await expect(page.getByTestId("pic-live")).toHaveAttribute("data-painted", "false");
     await page.getByTestId("ql-scope-whole").click();
     await at(page, "surfaces");
+    await ensureSurfacesTicked(page);
     await expect(page.getByTestId("pic-live")).toHaveAttribute("data-painted", "true");
     for (const s of ["walls", "ceilings", "skirting", "doors", "windows"]) await expect.poll(() => clipWidth(page, s), { timeout: 3_000 }).toBe(200);
     await expect(page.getByTestId("ql-picture-note")).toHaveText("5 surfaces ticked");
@@ -326,6 +330,7 @@ test.describe("Desktop one-press — the laptop takes the phone's screens (adden
     await expect(sofar.locator("li[data-step='place']")).toContainText("two storeys");
     await page.getByTestId("ql-scope-some_rooms").click();
     await at(page, "surfaces");
+    await ensureSurfacesTicked(page);
     await expect(sofar.locator("li[data-step='job']")).toContainText("Some rooms");
     await page.getByTestId("ql-next").click();
     await at(page, "rooms");

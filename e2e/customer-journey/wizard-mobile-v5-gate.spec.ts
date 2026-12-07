@@ -5,7 +5,7 @@ import { test } from "../helpers";
 /** Quote stage v10 (S7 switch-over): with the flag on, the gate's door reads "detailed" and opens /estimate/quote. */
 const V10 = process.env.NEXT_PUBLIC_QUOTE_STAGE_V10 !== "0";
 import { serviceClient } from "../fixtures/woLoop";
-import { MONEY_RANGE, passOtpIfShown, gateDoor, bookDoor } from "./drive";
+import { ensureSurfacesTicked, MONEY_RANGE, passOtpIfShown, gateDoor, bookDoor } from "./drive";
 
 /**
  * Wizard mobile v5 — session 4 (brief §4, acceptance §9 items 7, 10, 11),
@@ -68,6 +68,7 @@ test.describe("Wizard mobile v5 — the gate on a phone (session 4)", () => {
     await at(page, "job");
     await page.getByTestId("ql-scope-whole").tap();
     await at(page, "surfaces");
+    await ensureSurfacesTicked(page);
     await page.getByTestId("ql-surface-ceilings").tap();
     await page.getByTestId("ql-next").tap();
     await at(page, "rooms");

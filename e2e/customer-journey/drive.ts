@@ -557,6 +557,7 @@ export async function driveMobileQuickLook(page: Page, opts: DriveOptions): Prom
   // the phone offers three jobs; "walls and ceilings only" is the desktop's
   await page.getByTestId(`ql-scope-${opts.scope && opts.scope !== "walls_ceilings" ? opts.scope : "whole"}`).click();
   await at("surfaces");
+  await ensureSurfacesTicked(page);
   await quickNext(page);
   await at("rooms");
   await quickNext(page);
@@ -780,4 +781,19 @@ export async function expectDarkHeader(page: Page, opts: { minLogo?: number } = 
   expect(["dark", "#eeeeee"], "the mark is the dark-background one").toContain(m.text);
   expect(m.contactLum, "Contact reads light on the dark bar").toBeGreaterThan(0.8);
   expect(m.scrollW, "no sideways scroll from the bar").toBeLessThanOrEqual(m.vw);
+}
+
+/**
+ * Tom, 8 Dec 2026: the surfaces screen starts with NOTHING ticked — the customer ticks what they want. A walker that
+ * used to rely on the pre-ticked set presses "Everything" once; a screen that already has a tick (a second visit, or a
+ * spec that ticked its own) is left as it is.
+ */
+export async function ensureSurfacesTicked(page: Page): Promise<void> {
+  const chips = page.getByTestId("ql-surfaces");
+  await chips.waitFor({ state: "visible", timeout: 20_000 });
+  if ((await chips.locator("[aria-pressed='true']").count()) > 0) return;
+  const all = page.getByTestId("ql-surface-all");
+  if (await all.count()) await all.click();
+  else await chips.locator("[data-testid^='ql-surface-']").first().click();
+  await expect(chips.locator("[aria-pressed='true']").first()).toBeVisible();
 }

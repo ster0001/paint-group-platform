@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
-import { MONEY_RANGE, driveNoPlanWizard, passOtpIfShown, setParts, gateDoor } from "./drive";
+import { ensureSurfacesTicked, MONEY_RANGE, driveNoPlanWizard, passOtpIfShown, setParts, gateDoor } from "./drive";
 
 /**
  * Batch 4 — "Both" jobs get the STACKED editor (Tom's ruling on the parity
@@ -78,6 +78,7 @@ test.describe("on a phone: a both job is inside then outside, one gate (exterior
     await expect(page.getByTestId("wzm-thumb").locator("svg[data-testid='wzm-pic']")).toHaveAttribute("data-kind", "room");
     await page.getByTestId("ql-scope-whole").tap();
     await at(page, "surfaces");
+    await ensureSurfacesTicked(page);
     await page.getByTestId("ql-next").tap();
     await at(page, "rooms");
     await page.getByTestId("ql-next").tap();
