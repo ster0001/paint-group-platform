@@ -53,7 +53,7 @@ export function useEstimateChat(token: string | undefined, interactive: boolean)
     setBusy(true); setErr("");
     // Through the route (Tom, 20 Sep): the message lands the same way, and
     // the office is emailed / texted in the same breath.
-    let res: { ok?: boolean; error?: string } | null = null;
+    let res: { ok?: boolean; error?: string; offlineReplied?: boolean } | null = null;
     try {
       const r = await fetch("/api/estimates/chat", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token, body }) });
       res = await r.json().catch(() => null);
@@ -65,7 +65,8 @@ export function useEstimateChat(token: string | undefined, interactive: boolean)
     setDraft("");
     // Success URL (Tom, 17 Nov 2026): the first message from this browser on this estimate, behind the chat.
     countInBackground("message", `chat:${token}`);
-    if (!officeOpenAt(new Date())) setAfterHours(true);
+    // 6 Dec 2026: when the server has stored its "we are offline" line on the thread, that line is the answer — no second note.
+    if (!officeOpenAt(new Date()) && !res?.offlineReplied) setAfterHours(true);
     await loadThread();
   }
 

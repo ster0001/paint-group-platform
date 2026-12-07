@@ -826,6 +826,18 @@ export const AUTOMATIONS: Automation[] = [
     ],
     guard: "Once per request (staff_notifications, keyed on the CRM event).",
   },
+  // Tom, 6 Dec 2026: "create a notification when a customer inputs their details for a price range in
+  // the system both as an email and text message". Not routed by the hours: both go whenever it happens.
+  {
+    key: "office_lead_details", name: "New online enquiry — details given, range shown (staff alert)", audience: "office", channels: ["email", "sms"], kind: "automatic",
+    defaultChannel: "both", sendKind: "office_alert", quietExempt: true, capExempt: true,
+    trigger: "A customer gives their name, mobile and email in the online wizard and is shown their price range. Everyone routed by email is emailed and everyone routed by text is texted, at any hour (Settings → Staff logins; with nobody routed by email, the office address is emailed). The customer may still be on the page: the estimate's chat reaches them there.",
+    templates: [
+      { field: "officeLeadDetailsSubject", label: "Email subject", kind: "subject", placeholders: ["{{first_name}}", "{{address}}", "{{range}}", "{{phone}}", "{{email}}", "{{link}}"] },
+      { field: "officeLeadDetailsBody", label: "Message (also the text)", kind: "body", placeholders: ["{{first_name}}", "{{address}}", "{{range}}", "{{phone}}", "{{email}}", "{{link}}"] },
+    ],
+    guard: "Once per estimate (staff_notifications).",
+  },
   {
     key: "office_estimate_overdue", name: "E1 — estimate overdue after a visit (staff alert)", audience: "office", channels: ["email", "sms"], kind: "automatic",
     defaultOff: true, defaultChannel: "both", sendKind: "office_alert", quietExempt: true, capExempt: true,
@@ -1202,6 +1214,22 @@ export const AUTOMATIONS: Automation[] = [
   // ---- Lead sequence (automations brief §4 L1–L3, built 17 Nov 2026). Ruling A‑D: all ship OFF.
   // One sweep (lib/automations/sweeps/leadSequence.ts) derives what is due from the lead's
   // stage and how long it has been in it, so a lead who moves on is never sent the next one.
+  // Tom, 6 Dec 2026: a line on the chat the moment the range shows, and a stored reply when the office is closed.
+  // Neither sends an email or a text — they are lines on the customer's own chat, which the wizard now shows.
+  {
+    key: "lead_range_welcome_chat", name: "Lead — welcome on the chat when the range shows", audience: "customer", channels: [], kind: "automatic",
+    quietExempt: true, capExempt: true, sendKind: "lead_nudge",
+    trigger: "The moment a customer is shown their price range in the online wizard: one line on their chat, in the estimator's name, pointing at the button that tightens the range. It shows as a chat bubble on the range and on the quote stage, and on their range page. No email and no text is sent.",
+    templates: [{ field: "leadRangeWelcomeChat", label: "Chat message", kind: "body", placeholders: ["{{first_name}}", "{{estimator}}", "{{button}}"] }],
+    guard: "Once per estimate (automation_claims).",
+  },
+  {
+    key: "estimate_chat_offline_reply", name: "Chat — we are offline (stored reply)", audience: "customer", channels: [], kind: "automatic",
+    quietExempt: true, capExempt: true, sendKind: "service",
+    trigger: "A customer writes on their estimate chat while the office is closed (outside Mon–Fri 8–5). The office is still emailed (and texted, by each person's routing); the customer gets this line on the chat. No email and no text is sent to the customer.",
+    templates: [{ field: "estimateChatOfflineReply", label: "Chat message", kind: "body", placeholders: ["{{first_name}}", "{{hours}}"] }],
+    guard: "Once per closed stretch: not repeated while the newest line from us is this reply.",
+  },
   {
     key: "lead_range_reminder", name: "Lead L1 — your range is saved (text)", audience: "customer", channels: ["sms"], kind: "automatic",
     consent: "marketing", defaultOff: true, defaultChannel: "sms", capExempt: true, sendKind: "lead_nudge",

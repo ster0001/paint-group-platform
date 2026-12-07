@@ -1,3 +1,4 @@
+import { AUTO_VIA } from "@/lib/estimates/autoChatRules";
 import { melbourneInstant } from "@/lib/time/businessHours";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { realOnly } from "@/lib/demo/scope";
@@ -75,7 +76,7 @@ export async function loadEstimateStages(
     byChunk<EventRow>(draftIds, "wizard events", (ids) => realOnly(supabase.from("crm_events").select("type, occurred_at, payload, wizard_draft_id")).in("wizard_draft_id", ids).order("occurred_at").limit(5000)),
     byChunk<EventRow>(accountIds, "visit events", (ids) => realOnly(supabase.from("crm_events").select("type, occurred_at, payload, account_id")).in("account_id", ids)
       .in("type", ACCOUNT_TYPES).gte("occurred_at", earliest).order("occurred_at").limit(5000)),
-    byChunk<{ estimate_id: string; direction: string; created_at: string }>(estIds, "chat", (ids) => supabase.from("estimate_messages").select("estimate_id, direction, created_at").in("estimate_id", ids).order("created_at").limit(5000)),
+    byChunk<{ estimate_id: string; direction: string; created_at: string }>(estIds, "chat", (ids) => supabase.from("estimate_messages").select("estimate_id, direction, created_at").in("estimate_id", ids).neq("via", AUTO_VIA).order("created_at").limit(5000)),
     byChunk<{ id: string; estimate_id: string }>(estIds, "work order", (ids) => realOnly(supabase.from("work_orders").select("id, estimate_id")).in("estimate_id", ids)),
     // 17 Nov 2026: `invoices` has no paid_at — this read named one from session 2 on, so every stage
     // load with an estimate in it failed. The paid moment is the ledger's: the payments' paid_on.

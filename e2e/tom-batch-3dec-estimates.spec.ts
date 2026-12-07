@@ -54,8 +54,12 @@ test.describe("Tom's batch 3 Dec · estimates: online estimate, enquiry sources,
     await plant("draft", { status: "draft", source: "manual" });
     await plant("sent", { status: "sent", source: "manual", sent_at: now, lead_source: "referral" });
     await plant("accepted", { status: "accepted", source: "manual", sent_at: now, viewed_at: now, accepted_at: now, lead_source: "referral" });
-    // The customer wizard's own source tag: the trigger ticks it at birth.
+    // The customer wizard's own source tag. Born UNTICKED since 6 Dec 2026 (Tom: "please remove auto ticking");
+    // `ticked` is the same kind of estimate with the box ticked by the office, for the chip.
     await plant("wizard", { status: "draft", source: "customer_intake" });
+    await plant("ticked", { status: "draft", source: "customer_intake" });
+    const up = await db!.from("estimates").update({ online_estimate: true }).eq("id", estimates.ticked);
+    if (up.error) throw new Error(`tick the online estimate: ${up.error.message}`);
   });
 
   test.afterAll(async () => {
@@ -64,15 +68,16 @@ test.describe("Tom's batch 3 Dec · estimates: online estimate, enquiry sources,
     if (ids.length) await db.from("estimates").delete().in("id", ids);
   });
 
-  test("a customer-wizard estimate is born an online estimate; a staff one is not", async () => {
-    expect((await markOf(estimates.wizard)).online_estimate).toBe(true);
+  test("nothing is born an online estimate — not a customer-wizard estimate, not a staff one (Tom, 6 Dec 2026)", async () => {
+    expect((await markOf(estimates.wizard)).online_estimate).toBe(false);
     expect((await markOf(estimates.draft)).online_estimate).toBe(false);
   });
 
-  test("the list shows the Online estimate chip beside the brand pill on the wizard row only", async ({ page }) => {
+  test("the list shows the Online estimate chip beside the brand pill on the ticked row only", async ({ page }) => {
     await signIn(page, staff!, /home|estimates|today|quote|crm/);
     await page.goto(`/estimates?q=${TAG}`);
-    await expect(page.getByTestId(`estimate-online-${estimates.wizard}`)).toHaveText("Online estimate");
+    await expect(page.getByTestId(`estimate-online-${estimates.ticked}`)).toHaveText("Online estimate");
+    await expect(page.getByTestId(`estimate-online-${estimates.wizard}`)).toHaveCount(0);
     await expect(page.getByTestId(`status-${estimates.draft}`)).toBeVisible();
     await expect(page.getByTestId(`estimate-online-${estimates.draft}`)).toHaveCount(0);
   });

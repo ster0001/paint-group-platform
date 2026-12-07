@@ -49,7 +49,7 @@ A mark is a note from the office. It sits above the status and does not change i
 - **Came back ×2** (green) — the customer left the online quote and came back to it twice. Coming back is the strongest sign they are still interested.
 - **about $6,400** — the wizard's estimate of value; a plain **$6,400** is the estimate's price.
 - **Paint Home** (dark slate and cyan) / **Paint Group** (grey) — which website the enquiry came through.
-- **Online estimate** (violet, next to the website name) — a quote without a site visit. Every estimate a customer starts in the online quote gets it. For any other estimate, tick **Online estimate (quote without a visit)** under Job settings in the estimate. No chip means the job needs, or had, a visit.
+- **Online estimate** (violet, next to the website name) — a quote without a site visit. Nothing gets it by itself (since 6 Dec 2026 an estimate a customer starts in the online quote arrives unticked): tick **Online estimate (quote without a visit)** under Job settings in the estimate. No chip means the job needs, or had, a visit.
 - **Estimate booked** (solid green, in the Status column) — the office marked a visit or estimate appointment as booked.
 - **Not interested** (solid grey, in the Status column) — the office marked this as a job we do not want. Our follow-ups have stopped.
 - **Last sent — · Next due —** — automated messages, once the automations are built.

@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { alertOfficeOfLeadDetails, welcomeOnRange } from "@/lib/estimates/autoChat";
 import { leadIdentityFilter } from "@/lib/wizard/leadIdentity";
 import { loadExteriorTypicals } from "@/lib/wizard/exterior-typicals-db";
 import { parseAddressText } from "@/lib/wizard/addressText";
@@ -1168,6 +1169,7 @@ export async function POST(request: Request) {
     // Automations A‑F (Tom, 11 Nov 2026): the range just priced, kept as the lead's
     // SNAPSHOT on the draft, with a share token — /e/[token] renders it with the
     // chat before any estimate is sent. Best-effort: the range on screen never waits on it.
+    let chatToken: string | null = null;
     if (actor.kind === "customer") {
       const leadSnap = buildLeadSnapshot({
         rangeLoCents: cp.rangeLoCents, rangeHiCents: cp.rangeHiCents, parts: cp.parts ?? null,
@@ -1178,13 +1180,27 @@ export async function POST(request: Request) {
       if (leadSnap) {
         const kept = await recordLeadSnapshot(db, estimateId, leadSnap);
         if (kept.error) reportError(new Error(kept.error), { where: "wizard.submit.leadSnapshot", bestEffort: true, extra: { estimateId } });
+        chatToken = kept.token;
+        // Tom, 6 Dec 2026: the moment the range shows — a line on their chat in the estimator's name (the wizard
+        // draws that chat from `chatToken`), and the office emailed AND texted once their details are in. Each is
+        // once per estimate (a re-price claims nothing new) and best-effort: neither can cost the customer the range.
+        const brand = state.brand === "painthome" ? "painthome" as const : "paintgroup" as const;
+        const c = state.contact;
+        const detailsIn = c.name.trim().length >= 2 && /.+@.+\..+/.test(c.email.trim()) && c.phone.replace(/\D/g, "").length >= 10;
+        await Promise.all([
+          kept.token ? welcomeOnRange(db, { estimateId, firstName: leadSnap.firstName, brand }) : Promise.resolve(),
+          detailsIn ? alertOfficeOfLeadDetails(db, {
+            estimateId, firstName: leadSnap.firstName, address: leadSnap.address, rangeLoCents: cp.rangeLoCents, rangeHiCents: cp.rangeHiCents,
+            phone: c.phone.trim(), email: c.email.trim(),
+          }) : Promise.resolve(),
+        ]);
       }
     }
     // A website chat this visitor opened before the range ("Send a message", R3)
     // now belongs with the estimate, so staff see one conversation per customer.
     await db.from("agent_conversations").update({ estimate_id: estimateId }).eq("created_by", actor.user.id).is("estimate_id", null)
       .then((r) => { if (r.error) reportError(r.error, { where: "wizard.submit.linkChat", bestEffort: true }); });
-    return NextResponse.json({ estimateId, planUrl, speakWithUs, ...(paintHome ? { paintHome } : {}), ...cp });
+    return NextResponse.json({ estimateId, planUrl, speakWithUs, ...(paintHome ? { paintHome } : {}), ...(chatToken ? { chatToken } : {}), ...cp });
   }
 
   return NextResponse.json({

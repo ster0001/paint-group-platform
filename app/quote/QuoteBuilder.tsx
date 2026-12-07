@@ -1,6 +1,7 @@
 "use client";
 
 import { BubbleInput } from "@/app/components/materials/MaterialBubbles";
+import { AUTO_VIA } from "@/lib/estimates/autoChatRules";
 import { useRouter } from "next/navigation";
 
 import { registerBuilder } from "./builderBridge";
@@ -792,7 +793,7 @@ export default function QuoteBuilder({
   // Right-column tools bar: Activity / Chat / Calculations / Follow-ups.
   const [rightTab, setRightTab] = useState<null | "activity" | "chat" | "calc" | "followups">(null);
   const [questions, setQuestions] = useState<{ message: string; created_at: string }[]>([]);
-  const [messages, setMessages] = useState<{ id: string; direction: "staff" | "customer"; body: string; author_name: string | null; created_at: string }[]>([]);
+  const [messages, setMessages] = useState<{ id: string; direction: "staff" | "customer"; body: string; author_name: string | null; created_at: string; via?: string | null }[]>([]);
   const [chatDraft, setChatDraft] = useState("");
   const [chatSending, setChatSending] = useState(false);
   const [chatMsg, setChatMsg] = useState("");
@@ -1296,7 +1297,7 @@ export default function QuoteBuilder({
     const supabase = createClient();
     const [{ data: q }, { data: msgs }] = await Promise.all([
       supabase.from("estimate_questions").select("message, created_at").eq("estimate_id", quoteId).order("created_at", { ascending: false }).limit(50),
-      supabase.from("estimate_messages").select("id, direction, body, author_name, created_at").eq("estimate_id", quoteId).order("created_at").limit(200),
+      supabase.from("estimate_messages").select("id, direction, body, author_name, created_at, via").eq("estimate_id", quoteId).order("created_at").limit(200),
     ]);
     setQuestions((q as typeof questions) ?? []);
     setMessages((msgs as typeof messages) ?? []);
@@ -3347,7 +3348,7 @@ export default function QuoteBuilder({
                           // The two-way thread plus any legacy one-way questions,
                           // in one timeline.
                           const thread = [
-                            ...messages.map((m) => ({ side: m.direction, body: m.body, at: m.created_at, who: m.direction === "staff" ? (m.author_name || "You") : "Customer" })),
+                            ...messages.map((m) => ({ side: m.direction, body: m.body, at: m.created_at, who: m.direction === "staff" ? (m.via === AUTO_VIA ? `${m.author_name || "Us"} · automatic` : (m.author_name || "You")) : "Customer" })),
                             ...questions.map((q) => ({ side: "customer" as const, body: q.message, at: q.created_at, who: "Customer" })),
                           ].sort((a, b) => a.at.localeCompare(b.at));
                           return (

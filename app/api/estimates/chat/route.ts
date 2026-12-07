@@ -29,7 +29,7 @@ export async function POST(request: Request) {
     const r = await postCustomerChatMessage(service, body.data);
     if (r.status === "not_found") return NextResponse.json({ error: "not found" }, { status: 404 });
     if (r.status === "empty") return NextResponse.json({ error: "bad request" }, { status: 400 });
-    return NextResponse.json({ ok: true, afterHours: r.afterHours });
+    return NextResponse.json({ ok: true, afterHours: r.afterHours, offlineReplied: r.offlineReplied });
   } catch (e) {
     reportError(e, { where: "estimates.chat.post" });
     return NextResponse.json({ error: "That didn't go through — please try again." }, { status: 500 });
