@@ -294,6 +294,16 @@ describe("Tom, 14 Sep (evening) — window frames, exclusions and the colour til
     expect(toggleExcluded(["windows", "doors"], "windows")).toEqual(["doors"]);
     expect(quickLookToState(q({ scope: "whole", excluded: ["windows", "skirting"] })).surfaces).toEqual(["walls", "ceilings", "cornices", "doors", "architraves"]);
   });
+  it("the cornices go with the ceilings, and nothing ticked is never sent as a cornices-only job (Tom, 8 Dec 2026)", () => {
+    expect(paintedSurfaces("whole", ["ceilings"])).toEqual(["walls", "doors", "architraves", "skirting", "windows"]);
+    // the customer who tapped the four things they WANTED: what is left is the window frames, not "cornices and windows"
+    expect(paintedSurfaces("whole", ["walls", "ceilings", "skirting", "doors", "architraves"])).toEqual(["windows"]);
+    expect(paintedSurfaces("whole", ["walls", "ceilings", "skirting", "doors", "architraves", "windows"])).toEqual([]);
+    // an old draft with everything unticked keeps the surfaces it had rather than submitting an empty list
+    const kept = quickLookToState(q({ scope: "whole", excluded: ["walls", "ceilings", "skirting", "doors", "architraves", "windows"] })).surfaces;
+    expect(kept.length).toBeGreaterThan(0);
+    expect(kept).toEqual(defaultWizardState().surfaces);
+  });
   it("a colour tile shows only while its surfaces are painted; window frames have their own tile", () => {
     expect(visibleChanging("whole")).toEqual(["walls", "ceilings", "trims", "windows"]);
     expect(visibleChanging("whole", ["windows"])).toEqual(["walls", "ceilings", "trims"]);

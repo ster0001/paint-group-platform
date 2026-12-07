@@ -51,7 +51,9 @@ const WORDS: Record<WordedScreenId, { heading: string; sub: string }> = {
   beds: { heading: "How many bedrooms?", sub: "This builds your room list for you." },
   storeys: { heading: "One storey or two?", sub: "Two adds the stairwell and upper hall." },
   job: { heading: "What's the job?", sub: "Coats and preparation come from this." },
-  surfaces: { heading: "What's being painted?", sub: "Tap a surface and watch it paint in." },
+  // Tom, 8 Dec 2026: every chip starts ticked, so the line says what a tap DOES — it takes the surface out. The old
+  // "Tap a surface and watch it paint in" had customers tapping what they wanted and switching it off.
+  surfaces: { heading: "What's being painted?", sub: "Everything is included. Tap anything you don't want painted." },
   rooms: { heading: "We're painting these rooms", sub: "We've guessed from the bedrooms. Untick any, add any." },
   colours: { heading: "Colours?", sub: "Still deciding is fine." },
   // Go-live S5 (M8, ⚑ D7): the laptop's bold question, on the phone too — a big change in colour earns the undercoat.

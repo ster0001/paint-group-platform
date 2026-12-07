@@ -85,6 +85,11 @@ describe("the answers map onto the quick look (§2.6 — the data model is uncha
     expect(noDoors.excluded).toEqual(["doors", "architraves"]);
     expect(q({ ...noDoors, ...toggleSurface(noDoors, "doors") }).excluded).toEqual([]);
   });
+  it("the surfaces screen says a tap takes a surface OUT — every chip starts ticked (Tom, 8 Dec 2026)", () => {
+    const screen = mobileScreensFor(stepsFor("interior", "house", "areas", "range", "whole", true), q({ ...applyJobChoice("whole", []) })).find((x) => x.id === "surfaces");
+    expect(screen?.sub).toBe("Everything is included. Tap anything you don't want painted.");
+    expect(screen?.sub).not.toMatch(/paint in/);
+  });
   it("Some rooms pre-ticks the first two rooms only (§2.3)", () => {
     const some = q({ ...applyJobChoice("some_rooms", ["Bed 1", "Bed 2", "Living room", "Kitchen / Meals"]) });
     expect(some.rooms).toEqual(["Bed 1", "Bed 2"]);

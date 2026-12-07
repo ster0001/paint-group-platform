@@ -2578,6 +2578,12 @@
 .wz .wzm-chip { border: 1.5px solid var(--line); background: var(--panel); border-radius: 999px; padding: 12px 16px; font-weight: 600; font-size: 15px; display: flex; align-items: center; gap: 8px; font-family: inherit; color: var(--text); cursor: pointer; }
 .wz .wzm-chip.on { border-color: var(--cyan); background: var(--wash); }
 .wz .wzm-chip.on::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--cyan); }
+/* The surfaces screen (Tom, 8 Dec 2026): ticked is a solid tick, tapped-out is dashed, struck through and says so. */
+.wz .wzm-chips-inout .wzm-chip.on { border-width: 2px; }
+.wz .wzm-chips-inout .wzm-chip.on::before { content: "✓"; width: 20px; height: 20px; border-radius: 50%; background: var(--cyan); color: #fff; font-size: 13px; font-weight: 800; display: grid; place-items: center; }
+.wz .wzm-chips-inout .wzm-chip.out { border-style: dashed; background: transparent; color: var(--muted); }
+.wz .wzm-chips-inout .wzm-chip.out .wzm-chip-lbl { text-decoration: line-through; }
+.wz .wzm-chips-inout .wzm-chip-out { font-size: 12px; font-weight: 600; }
 /* the rooms screen's "+ Another room" is the desktop's add-room control, as a dashed chip */
 .wz .wzm .wz-addroom { margin-top: 8px; }
 .wz .wzm .wz-addroom > .wz-tile { border: 1.5px dashed var(--line); background: var(--panel); border-radius: 999px; padding: 12px 16px; font-weight: 500; font-size: 15px; color: var(--muted); }

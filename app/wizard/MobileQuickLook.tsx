@@ -263,10 +263,13 @@ export default function MobileQuickLook({
     : true;
   // Go-live S4: WHY Continue waits, on the screen it waits on — never a greyed button with no reason (H2, M2). The first
   // Painting screen names a blank house without blocking it (windows and doors are on the next screen).
+  // Tom, 8 Dec 2026: with every surface unticked there is no job — Continue waits here and says why.
+  const noSurfaces = current.id === "surfaces" && surfacesTicked(quick) === 0;
   const localWhy: string | null =
     current.id === "p-around" && outside.v2 && !exteriorV2Answered(outside.v2) ? "Tick at least one part — go back if it's on an earlier screen."
     : current.id === "p-house" && outside.v2 && !paintScreenParts("p-house", outside.v2).some((p) => outside.v2!.parts.includes(p)) ? "Nothing ticked here yet — tap the parts we're painting, or carry on to windows and doors."
     : current.id === "details" && contact && !detailsReady(contact) ? detailsWhy(contact)
+    : noSurfaces ? "Nothing is ticked — tick at least one thing for us to paint."
     : null;
   // S4 (plan §2 screen 9): the side screens' bar — "Looks right — next side" on a painted side, "Next side" on one not painting; the
   // last side reads "Looks right" (or Continue when it is not painting). Looking at a side checks it (the effect below).
@@ -466,10 +469,15 @@ export default function MobileQuickLook({
           )}
 
           {current.id === "surfaces" && (
-            <div className="wzm-chips" data-testid="ql-surfaces">
+            <div className="wzm-chips wzm-chips-inout" data-testid="ql-surfaces">
+              {/* Tom, 8 Dec 2026: a chip SAYS which way it is — a solid tick while we paint it, struck through with
+                  "Not painting" once tapped out — so a tap cannot be read as "add this". */}
               {surfaceChips(quick).map((c) => (
-                <button key={c.key} type="button" className={`wzm-chip ${c.on ? "on" : ""}`} aria-pressed={c.on}
-                  data-testid={`ql-surface-${c.key}`} onClick={() => toggleInside(c.key)}>{c.label}</button>
+                <button key={c.key} type="button" className={`wzm-chip ${c.on ? "on" : "out"}`} aria-pressed={c.on} data-state={c.on ? "painting" : "not-painting"}
+                  data-testid={`ql-surface-${c.key}`} onClick={() => toggleInside(c.key)}>
+                  <span className="wzm-chip-lbl">{c.label}</span>
+                  {!c.on && <span className="wzm-chip-out">Not painting</span>}
+                </button>
               ))}
             </div>
           )}
@@ -722,7 +730,7 @@ export default function MobileQuickLook({
           {current.id === "details" && <p className="wzm-note wzm-consent" data-testid="gate-consent">By entering these details you agree to receive pricing for your property from {brandFor(brand === "painthome" ? "painthome" : "home").name}, and we may contact you to discuss your quote. <a href="/privacy" target="_blank" rel="noopener">Privacy policy</a></p>}
           {/* Desktop one-press: Continue is never silently unavailable (UI refresh S1) — the missing answer is named */}
           {desktop && current.id === "rooms" && ticked === 0 && <p className="wzm-why" data-testid="ql-why" role="status">Tick at least one room, or add one.</p>}
-          <button key={error ?? "ok"} type="button" className={`wzm-cta ${error ? "wz-shake" : ""}`} disabled={!ready || !canContinue || busy || Boolean(otp?.busy)} data-testid="ql-next"
+          <button key={error ?? "ok"} type="button" className={`wzm-cta ${error ? "wz-shake" : ""}`} disabled={!ready || !canContinue || noSurfaces || busy || Boolean(otp?.busy)} data-testid="ql-next"
             onClick={() => {
               forgetScreenAtPageLoad(); pendingRef.current = "first";
               // Tom, 5 Nov 2026: Continue on the details texts the code (or learns the mobile is already verified and goes on)

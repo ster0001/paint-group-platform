@@ -143,7 +143,10 @@ export type ChangingKey = (typeof CHANGING_KEYS)[number];
 export type InteriorExcludable = "walls" | "ceilings" | "cornices" | "doors" | "architraves" | "skirting" | "windows";
 /** Tom, 14 Sep (evening): the surfaces a preset paints, minus what the customer excluded. */
 export function paintedSurfaces(scope: ScopePreset, excluded: readonly string[] = []): WizardSurfaceKey[] {
-  return SCOPE_SURFACES[scope].filter((k) => !excluded.includes(k));
+  // Tom, 8 Dec 2026: the cornices go with the ceilings. They have no chip of their own, so an excluded ceiling used to
+  // leave "cornices" behind — and a customer who unticked everything arrived as a cornices-only job.
+  const out = excluded.includes("ceilings") ? [...excluded, "cornices"] : excluded;
+  return SCOPE_SURFACES[scope].filter((k) => !out.includes(k));
 }
 /** The "anything NOT being painted?" options a preset offers (items 3, 7): none for walls-and-ceilings. */
 export function exclusionOptions(scope: ScopePreset): Choice<InteriorExcludable>[] {
@@ -343,7 +346,9 @@ export function quickLookToState(q: QuickLook, base?: WizardState): WizardState 
     exterior: q.jobType === "interior"
       ? s.exterior
       : { ...(s.exterior ?? defaultExterior()), noPhotos: true },
-    surfaces: interior ? paintedSurfaces(q.scope, q.excluded ?? []) : s.surfaces,
+    // Nothing left ticked is not a job (the surfaces screen stops there since 8 Dec 2026); a draft saved before that
+    // with everything unticked keeps its last valid surfaces rather than failing the submit on an empty list.
+    surfaces: interior ? (paintedSurfaces(q.scope, q.excluded ?? []).length > 0 ? paintedSurfaces(q.scope, q.excluded ?? []) : s.surfaces) : s.surfaces,
     condition: {
       ...s.condition,
       tier: COLOUR_TIER[colourFromChanges(q)],
