@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_QUICK_LOOK, stepsFor, type QuickLook } from "./quick-look";
-import { applyColourChoice, applyJobChoice, mobileScreensFor, toggleSurface } from "./mobileScreens";
+import { applyColourChoice, mobileScreensFor, toggleSurface } from "./mobileScreens";
 import { DEFAULT_EXTERIOR_QUICK_LOOK } from "./exterior-quick-look";
 import { elevationCaption, outsideSheetChips, pictureStateFor, ribbonFor, WALL_TINT } from "./mobilePicture";
 import type { ExteriorV2 } from "./state";
@@ -16,9 +16,9 @@ describe("the picture state (wizard mobile v5 §3.1)", () => {
   it("inside is the room; unpainted before the surfaces screen, the ticks after it", () => {
     const before = pictureStateFor(q(), null, false);
     expect(before).toMatchObject({ kind: "room", property: "house", two: false, colour: "new", condition: "wear", painted: null });
-    const after = pictureStateFor(q(applyJobChoice("whole", [])), null, true);
+    const after = pictureStateFor(q({ scope: "whole", excluded: [] }), null, true);
     expect(after.painted).toEqual({ walls: true, ceilings: true, skirting: true, doors: true, windows: true });
-    const unticked = pictureStateFor(q({ ...applyJobChoice("whole", []), ...toggleSurface(q(), "ceilings") }), null, true);
+    const unticked = pictureStateFor(q({ scope: "whole", excluded: [], ...toggleSurface(q(), "ceilings") }), null, true);
     expect(unticked.painted?.ceilings).toBe(false);
     expect(unticked.painted?.walls).toBe(true);
   });
@@ -54,7 +54,7 @@ describe("the picture state (wizard mobile v5 §3.1)", () => {
 
 describe("the ribbon (§2.2)", () => {
   it("joins the answers given so far with ' · ', and counts the surfaces once they exist", () => {
-    const quick = q({ bedrooms: 3, storeys: "double", ...applyJobChoice("whole", []) });
+    const quick = q({ bedrooms: 3, storeys: "double", scope: "whole", excluded: [] });
     const screens = screensOf(quick);
     const at = (id: string) => screens.findIndex((s) => s.id === id);
     expect(ribbonFor({ quick, outside: null, screens, index: 0, roomsTicked: 8 })).toEqual({ line1: "Your place", line2: "Updates as you answer · tap to see" });

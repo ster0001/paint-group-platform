@@ -1,6 +1,6 @@
 import { expect, type Page } from "@playwright/test";
 import { createClient } from "@supabase/supabase-js";
-import { MONEY_RANGE, openQuickLook, fillQuickAddress, quickNext, passGateIfShown, tightenToScope, onMobileShell, pickCondition } from "./drive";
+import { ensureSurfacesTicked, MONEY_RANGE, openQuickLook, fillQuickAddress, quickNext, passGateIfShown, tightenToScope, onMobileShell, pickCondition } from "./drive";
 import { credentials, signIn, test } from "../helpers";
 
 /**
@@ -46,6 +46,7 @@ test("3 · the exclusions are inline under the preset, and 2 · bold asks which 
     // list (every surface ticked; unticking the window frames takes them out), and the bold question is its own
     // screen after New colours, a Yes marking every group that is changing (no "Which ones?" on a phone).
     await expect(page.locator("[data-mobile-screen='surfaces']")).toBeVisible({ timeout: 20_000 });
+    await ensureSurfacesTicked(page);
     await expect(page.getByTestId("ql-surface-windows")).toHaveAttribute("aria-pressed", "true");
     await page.getByTestId("ql-surface-windows").click();
     await expect(page.getByTestId("ql-surface-windows")).toHaveAttribute("aria-pressed", "false");

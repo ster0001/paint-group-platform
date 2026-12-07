@@ -4,7 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "re
 import { CONDITION_BANDS, OCCUPIED, roomTypeForName, visibleChanging, type QuickLook, type QuickLookStep, type ScopePreset } from "@/lib/wizard/quick-look";
 import {
   COLOUR_CHOICES, EXTRA_ROOMS, JOB_CHOICES, MOBILE_SCREEN_KEY, applyColourChoice, applyJobChoice, colourChoiceOf, detailsReady,
-  detailsWhy, mobileProgress, mobileScreensFor, paintScreenParts, roomChips, roomsTicked, surfaceChips, surfacesTicked, toggleListedRoom, toggleSurface, AROUND_EXTRAS,
+  detailsWhy, mobileProgress, mobileScreensFor, paintScreenParts, roomChips, roomsTicked, surfaceChips, surfacesTicked, toggleListedRoom, toggleSurface, toggleAllSurfaces, AROUND_EXTRAS,
   extraSizeRows, extraSizesWithDefaults, sideOfScreen, MOBILE_SIDE_SHORT, type MobileScreen, type PaintScreenId,
 } from "@/lib/wizard/mobileScreens";
 import { EXT_ACCESS, EXT_COLOURS, EXT_WINDOW_TYPES, toggleAccess } from "@/lib/wizard/exterior-quick-look";
@@ -263,10 +263,13 @@ export default function MobileQuickLook({
     : true;
   // Go-live S4: WHY Continue waits, on the screen it waits on — never a greyed button with no reason (H2, M2). The first
   // Painting screen names a blank house without blocking it (windows and doors are on the next screen).
+  // Tom, 8 Dec 2026: with every surface unticked there is no job — Continue waits here and says why.
+  const noSurfaces = current.id === "surfaces" && surfacesTicked(quick) === 0;
   const localWhy: string | null =
     current.id === "p-around" && outside.v2 && !exteriorV2Answered(outside.v2) ? "Tick at least one part — go back if it's on an earlier screen."
     : current.id === "p-house" && outside.v2 && !paintScreenParts("p-house", outside.v2).some((p) => outside.v2!.parts.includes(p)) ? "Nothing ticked here yet — tap the parts we're painting, or carry on to windows and doors."
     : current.id === "details" && contact && !detailsReady(contact) ? detailsWhy(contact)
+    : noSurfaces ? "Nothing ticked yet — tap what you want painted."
     : null;
   // S4 (plan §2 screen 9): the side screens' bar — "Looks right — next side" on a painted side, "Next side" on one not painting; the
   // last side reads "Looks right" (or Continue when it is not painting). Looking at a side checks it (the effect below).
@@ -457,7 +460,7 @@ export default function MobileQuickLook({
               {JOB_CHOICES.map((o, i) => (
                 <button key={o.value} type="button" className={`wzm-opt ${quick.scope === o.value ? "on" : ""}`} aria-pressed={quick.scope === o.value}
                   // the same job again keeps the surfaces and rooms as ticked; a different one pre-ticks afresh (§2.6)
-                  data-testid={`ql-scope-${o.value}`} onClick={() => pick(o.value === quick.scope ? {} : applyJobChoice(o.value as ScopePreset, roomNames))}>
+                  data-testid={`ql-scope-${o.value}`} onClick={() => pick(o.value === quick.scope && quick.surfacesPicked ? {} : applyJobChoice(o.value as ScopePreset, roomNames))}>
                   <span><span className="t">{o.label}</span><span className="d">{o.hint}</span></span>
                   {key(i + 1)}
                 </button>
@@ -466,11 +469,17 @@ export default function MobileQuickLook({
           )}
 
           {current.id === "surfaces" && (
-            <div className="wzm-chips" data-testid="ql-surfaces">
+            <div className="wzm-chips wzm-chips-inout" data-testid="ql-surfaces">
+              {/* Tom, 8 Dec 2026: nothing is ticked to start — the customer ticks what they want, and a ticked chip
+                  carries a solid tick. "Everything" is the one-tap full repaint. */}
               {surfaceChips(quick).map((c) => (
-                <button key={c.key} type="button" className={`wzm-chip ${c.on ? "on" : ""}`} aria-pressed={c.on}
+                <button key={c.key} type="button" className={`wzm-chip ${c.on ? "on" : ""}`} aria-pressed={c.on} data-state={c.on ? "painting" : "not-painting"}
                   data-testid={`ql-surface-${c.key}`} onClick={() => toggleInside(c.key)}>{c.label}</button>
               ))}
+              {surfaceChips(quick).length > 1 && (
+                <button type="button" className={`wzm-chip all ${surfaceChips(quick).every((c) => c.on) ? "on" : ""}`} aria-pressed={surfaceChips(quick).every((c) => c.on)}
+                  data-testid="ql-surface-all" onClick={() => { const next = toggleAllSurfaces(quick); onQuick(next); sendWizardEvent("surface_toggled", { surface: "all", on: (next.excluded ?? []).length === 0 }); }}>Everything</button>
+              )}
             </div>
           )}
 
@@ -722,7 +731,7 @@ export default function MobileQuickLook({
           {current.id === "details" && <p className="wzm-note wzm-consent" data-testid="gate-consent">By entering these details you agree to receive pricing for your property from {brandFor(brand === "painthome" ? "painthome" : "home").name}, and we may contact you to discuss your quote. <a href="/privacy" target="_blank" rel="noopener">Privacy policy</a></p>}
           {/* Desktop one-press: Continue is never silently unavailable (UI refresh S1) — the missing answer is named */}
           {desktop && current.id === "rooms" && ticked === 0 && <p className="wzm-why" data-testid="ql-why" role="status">Tick at least one room, or add one.</p>}
-          <button key={error ?? "ok"} type="button" className={`wzm-cta ${error ? "wz-shake" : ""}`} disabled={!ready || !canContinue || busy || Boolean(otp?.busy)} data-testid="ql-next"
+          <button key={error ?? "ok"} type="button" className={`wzm-cta ${error ? "wz-shake" : ""}`} disabled={!ready || !canContinue || noSurfaces || busy || Boolean(otp?.busy)} data-testid="ql-next"
             onClick={() => {
               forgetScreenAtPageLoad(); pendingRef.current = "first";
               // Tom, 5 Nov 2026: Continue on the details texts the code (or learns the mobile is already verified and goes on)

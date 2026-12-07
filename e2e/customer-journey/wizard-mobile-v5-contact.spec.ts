@@ -1,7 +1,7 @@
 import { expect, type Page } from "@playwright/test";
 import { randomBytes } from "node:crypto";
 import { test } from "../helpers";
-import { passOtpIfShown } from "./drive";
+import { ensureSurfacesTicked, passOtpIfShown } from "./drive";
 import { serviceClient } from "../fixtures/woLoop";
 
 /**
@@ -139,6 +139,7 @@ test.describe("Wizard mobile v5 — Contact and early booking (session 5)", () =
     await at(page, "job");
     await page.getByTestId("ql-scope-whole").tap();
     await at(page, "surfaces");
+    await ensureSurfacesTicked(page);
     await page.getByTestId("ql-next").tap();
     await at(page, "rooms");
     await page.getByTestId("ql-next").tap();
@@ -191,6 +192,7 @@ test.describe("Wizard mobile v5 — Contact and early booking (session 5)", () =
     await at(page, "job");
     await page.getByTestId("ql-scope-whole").tap();
     await at(page, "surfaces");
+    await ensureSurfacesTicked(page);
     await page.getByTestId("ql-next").tap();
     await at(page, "rooms");
     await page.getByTestId("ql-next").tap();

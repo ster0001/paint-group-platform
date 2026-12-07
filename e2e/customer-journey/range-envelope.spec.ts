@@ -9,7 +9,7 @@
  * the preset decides which tiles exist.
  */
 import { test, expect } from "@playwright/test";
-import { fillQuickAddress, MONEY_RANGE, openQuickLook, quickNext, passGateIfShown, tightenToScope, onMobileShell, guideCapOf } from "./drive";
+import { ensureSurfacesTicked, fillQuickAddress, MONEY_RANGE, openQuickLook, quickNext, passGateIfShown, tightenToScope, onMobileShell, guideCapOf } from "./drive";
 
 const parseRange = (text: string): [number, number] => {
   const m = text.match(/\$([\d,]+)\s*–\s*\$([\d,]+)/);
@@ -30,6 +30,7 @@ test("the colour tiles follow the job preset and start ticked", async ({ page })
     // and ceilings only has nothing to untick and goes straight to the rooms.
     await page.getByTestId("ql-scope-trims_doors").click();
     await expect(page.locator("[data-mobile-screen='surfaces']")).toBeVisible({ timeout: 20_000 });
+    await ensureSurfacesTicked(page);
     await expect(page.getByTestId("ql-surface-walls")).toHaveCount(0);
     await expect(page.getByTestId("ql-surface-ceilings")).toHaveCount(0);
     // wizard mobile v5 S7: five chips — the architraves ride on Doors, no chip of their own
@@ -39,6 +40,7 @@ test("the colour tiles follow the job preset and start ticked", async ({ page })
     await expect(page.locator("[data-mobile-screen='job']")).toBeVisible({ timeout: 20_000 });
     await page.getByTestId("ql-scope-whole").click();
     await expect(page.locator("[data-mobile-screen='surfaces']")).toBeVisible({ timeout: 20_000 });
+    await ensureSurfacesTicked(page);
     for (const k of ["walls", "ceilings", "windows", "doors", "skirting"]) await expect(page.getByTestId(`ql-surface-${k}`)).toHaveAttribute("aria-pressed", "true");
     await page.getByTestId("ql-surface-windows").click();
     await expect(page.getByTestId("ql-surface-windows")).toHaveAttribute("aria-pressed", "false");
@@ -51,6 +53,7 @@ test("the colour tiles follow the job preset and start ticked", async ({ page })
     // …so walls and ceilings alone is the whole interior with the trims unticked — the editor check below still holds
     await page.getByTestId("ql-scope-whole").click();
     await expect(page.locator("[data-mobile-screen='surfaces']")).toBeVisible({ timeout: 20_000 });
+    await ensureSurfacesTicked(page);
     for (const k of ["skirting", "doors", "windows"]) {
       await page.getByTestId(`ql-surface-${k}`).click();
       await expect(page.getByTestId(`ql-surface-${k}`)).toHaveAttribute("aria-pressed", "false");

@@ -3,7 +3,7 @@ import { randomBytes } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import { test } from "../helpers";
 import { serviceClient } from "../fixtures/woLoop";
-import { MONEY_RANGE, passOtpIfShown } from "./drive";
+import { ensureSurfacesTicked, MONEY_RANGE, passOtpIfShown } from "./drive";
 
 /**
  * Wizard mobile v5 — session 2 (brief §2, acceptance §9 items 1–3), as an
@@ -116,6 +116,7 @@ test.describe("Wizard mobile v5 — the phone's screens (session 2)", () => {
     await page.getByTestId("ql-scope-whole").tap();
     // surfaces: the bar appears, every surface pre-ticked
     await at(page, "surfaces");
+    await ensureSurfacesTicked(page);
     await expect(heading(page)).toHaveText(HEADINGS.surfaces);
     await expect(page.getByTestId("ql-next")).toHaveText("Continue");
     for (const k of ["walls", "ceilings", "skirting", "doors", "windows"]) await expect(page.getByTestId(`ql-surface-${k}`)).toHaveAttribute("aria-pressed", "true");
@@ -180,6 +181,7 @@ test.describe("Wizard mobile v5 — the phone's screens (session 2)", () => {
     await at(page, "job");
     await page.getByTestId("ql-scope-whole").tap();
     await at(page, "surfaces");
+    await ensureSurfacesTicked(page);
     await expect(page.getByTestId("ql-surface-ceilings")).toHaveAttribute("aria-pressed", "false");
     await page.getByTestId("ql-next").tap();
     await at(page, "rooms");
@@ -342,6 +344,7 @@ test.describe("Wizard mobile v5 — the phone's screens (session 2)", () => {
     await at(page, "job");
     await page.getByTestId("ql-scope-whole").tap();
     await at(page, "surfaces");
+    await ensureSurfacesTicked(page);
     await page.getByTestId("ql-next").tap();
     await at(page, "rooms");
     await page.getByTestId("ql-next").tap();
@@ -363,6 +366,7 @@ test.describe("Wizard mobile v5 — the phone's screens (session 2)", () => {
     await expect(page.getByRole("button", { name: "Landing & stairs", exact: true })).toHaveAttribute("aria-pressed", "true");
     await page.getByTestId("wzm-back").tap();
     await at(page, "surfaces");
+    await ensureSurfacesTicked(page);
     await page.getByTestId("wzm-back").tap();
     await at(page, "job");
     await page.getByTestId("wzm-back").tap();

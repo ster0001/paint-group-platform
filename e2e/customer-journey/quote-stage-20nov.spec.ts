@@ -2,7 +2,7 @@ import { expect, type Page } from "@playwright/test";
 import { randomBytes } from "node:crypto";
 import { test } from "../helpers";
 import { serviceClient } from "../fixtures/woLoop";
-import { fillQuickAddress, gateDoor, openQuickLook, passOtpIfShown, quickNext } from "./drive";
+import { ensureSurfacesTicked, fillQuickAddress, gateDoor, openQuickLook, passOtpIfShown, quickNext } from "./drive";
 
 /**
  * Tom, 20 Nov 2026 — seven quote-stage items, as an anonymous customer on a PHONE (390 × 780), a two-bedroom house:
@@ -58,6 +58,7 @@ test.describe("Quote stage — robe doors counted, walls inside alone, Same as B
     await at(page, "job");
     await page.getByTestId("ql-scope-whole").tap();
     await at(page, "surfaces");
+    await ensureSurfacesTicked(page);
     await quickNext(page);
     await at(page, "rooms");
     await quickNext(page);
