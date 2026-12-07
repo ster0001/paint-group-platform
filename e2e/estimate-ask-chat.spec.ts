@@ -79,7 +79,8 @@ test.describe("Ask a question opens the chat pop-up; the staff dock never leaves
     await pop.getByPlaceholder("Type your message…").fill(`Is the ceiling included? ${run}`);
     await pop.getByRole("button", { name: "Send message" }).click();
     await expect(pop.locator(".chatrow.mine .chatbody")).toContainText(`Is the ceiling included? ${run}`);
-    const { data } = await db!.from("estimate_messages").select("id, direction, body").eq("estimate_id", estimateId);
+    // The customer's own lines: out of hours the server also stores its "we are offline" line (Tom, 6 Dec 2026).
+    const { data } = await db!.from("estimate_messages").select("id, direction, body").eq("estimate_id", estimateId).eq("direction", "customer");
     expect(data).toMatchObject([{ direction: "customer", body: `Is the ceiling included? ${run}` }]);
     // The office alert ran for THIS message: its once-only guard row is claimed
     // (who it reached depends on Staff logins routing — the guard is the proof the path fired).

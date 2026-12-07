@@ -49,9 +49,11 @@ test.describe("Wizard live chat + the new-enquiry alert (Tom, 6 Dec 2026)", () =
     if (error) throw new Error(error.message);
     savedMessaging = (data as { value: Record<string, unknown> } | null)?.value ?? null;
     const base = savedMessaging ?? {};
+    // The four wordings are REMOVED, not blanked: a saved blank is "switched off", a missing one is the default.
+    const { leadRangeWelcomeChat: _w, estimateChatOfflineReply: _o, officeLeadDetailsSubject: _s, officeLeadDetailsBody: _b, ...rest } = base;
+    void _w; void _o; void _s; void _b;
     const up = await db!.from("settings").upsert({ key: "messaging", value: {
-      ...base, disabled: ((base.disabled as string[] | undefined) ?? []).filter((k) => !KEYS.includes(k)),
-      leadRangeWelcomeChat: "", estimateChatOfflineReply: "", officeLeadDetailsSubject: "", officeLeadDetailsBody: "",
+      ...rest, disabled: ((base.disabled as string[] | undefined) ?? []).filter((k) => !KEYS.includes(k)),
     } }, { onConflict: "key" });
     if (up.error) throw new Error(up.error.message);
     messagingTouched = true;
