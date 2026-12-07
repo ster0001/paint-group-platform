@@ -148,7 +148,7 @@ test.describe("Wizard live chat + the new-enquiry alert (Tom, 6 Dec 2026)", () =
       const sp = await staffCtx.newPage();
       await signIn(sp, staff!, /\/(home|dashboard|crm|estimates|pc)/);
       await sp.goto("/crm/today");
-      const row = sp.getByTestId("dock-row").filter({ hasText: `Chat${run}` });
+      const row = sp.getByTestId("dock-row").filter({ hasText: "Livia · " }).filter({ hasText: "New online enquiry" }).first(); // the row carries the first name; teardown leaves no older Livia
       await expect(row).toBeVisible({ timeout: 40_000 });
       await expect(row).toContainText("New online enquiry");
       await row.click();
