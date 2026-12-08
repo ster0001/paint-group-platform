@@ -25,6 +25,8 @@ const parseMoney = (s: string) => Math.round(Number(s.replace(/[^0-9.-]/g, "")) 
 const AREA_ID = 1;
 const WALL_ID = 2;
 const DOOR_ID = 3;
+/** The doors (2 coats) once accepted as an option — migration 20270329. */
+const DOOR_OPTION_LABEL = "Doors — accepted option (2 coats)";
 
 const surface = (id: number, code: string, label: string, count: number) => ({
   id, code, internalLabel: label, clientLabel: label, coats: 2, count,
@@ -235,18 +237,21 @@ test.describe("optional substrates in a room", () => {
     const snap = wo!.wo_snapshot as WODocShape;
     expect(snap.appliedOptions).toEqual([`${AREA_ID}:surfaces`]);
     const living = snap.areas!.find((a) => a.title === "Living room")!;
-    expect(living.surfaces.map((s) => s.label)).toEqual(["Walls", "Doors"]);
+    // Tom, 9 Dec 2026 (64 Robert St): the option's row says it is the accepted
+    // option, so it never reads as a second "Doors" beside the room's own.
+    expect(living.surfaces.map((s) => s.label)).toEqual(["Walls", DOOR_OPTION_LABEL]);
     expect(snap.contractorPaymentCents).toBe(basePay + fragment.contractorPaymentCents);
     expect(wo!.contractor_payment_cents).toBe(basePay + fragment.contractorPaymentCents);
     // The estimate's own document too, so a later Issue keeps the doors.
     const { data: after } = await db!.from("estimates").select("builder_state").eq("id", estimateId).single();
     const doc = (after!.builder_state as State).woDoc!;
-    expect(doc.areas![0].surfaces.map((s) => s.label)).toEqual(["Walls", "Doors"]);
+    expect(doc.areas![0].surfaces.map((s) => s.label)).toEqual(["Walls", DOOR_OPTION_LABEL]);
     expect(doc.appliedOptions).toEqual([`${AREA_ID}:surfaces`]);
-    // And the painter's tick list has a Doors row.
+    // And the painter's tick list has the doors, named as the option.
     const { data: rows } = await db!.from("wo_surfaces").select("label, heading, surface_key").eq("work_order_id", wo!.id).order("sort");
-    expect(rows!.map((r) => r.label)).toContain("Doors");
-    expect(rows!.find((r) => r.label === "Doors")!.surface_key).toBe(`${AREA_ID}:${DOOR_ID}`);
+    expect(rows!.map((r) => r.label)).toContain(DOOR_OPTION_LABEL);
+    expect(rows!.find((r) => r.label === DOOR_OPTION_LABEL)!.surface_key).toBe(`${AREA_ID}:${DOOR_ID}`);
+    expect(rows!.find((r) => r.label === "Walls")).toBeTruthy();
   });
 
   test("after acceptance: staff add an option the customer asked for since — total, invoice and work order follow", async ({ page }) => {
@@ -301,9 +306,9 @@ test.describe("optional substrates in a room", () => {
       const { data: wo } = await db!.from("work_orders").select("id, wo_snapshot").eq("estimate_id", id2).single();
       const snap = wo!.wo_snapshot as WODocShape;
       expect(snap.appliedOptions).toEqual([`${AREA_ID}:surfaces`]);
-      expect(snap.areas!.find((a) => a.title === "Living room")!.surfaces.map((s) => s.label)).toEqual(["Walls", "Doors"]);
+      expect(snap.areas!.find((a) => a.title === "Living room")!.surfaces.map((s) => s.label)).toEqual(["Walls", DOOR_OPTION_LABEL]);
       const { data: rows } = await db!.from("wo_surfaces").select("label").eq("work_order_id", wo!.id);
-      expect(rows!.map((r) => r.label)).toContain("Doors");
+      expect(rows!.map((r) => r.label)).toContain(DOOR_OPTION_LABEL);
       // Pressing again changes nothing.
       const again = await db!.rpc("wo_apply_selected_options", { p_estimate_id: id2 });
       expect(again.data).toBe("ok:nothing");

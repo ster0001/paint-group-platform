@@ -75,3 +75,10 @@ re-drafted with the line; an issued one is untouched and the balance shows
 the difference.
 
 3. Press nothing twice: the button is gone; the panel stays as the record.
+
+## Accepted options named on the work order (9 Dec 2026, migration 20270329)
+
+1. Paste `20270329000000_wo_option_rows_labelled.sql`; the read-back row's values match their `_expect_` columns, and `_prod_migrations` has the row.
+2. On an estimate, make a room's doors an **Option**, save, send, and accept it on the customer page with the option ticked.
+3. Open the work order on PC Command and the painter's job page: the room lists **Doors** and **Doors — accepted option (N coats)**; the tick list has the same two rows.
+4. On another accepted job, add an option with **Options on this accepted job**: its rows arrive named the same way.
