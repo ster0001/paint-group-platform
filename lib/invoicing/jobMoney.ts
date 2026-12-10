@@ -794,6 +794,7 @@ export type ContractorRow = {
   returned: CiReturned | null;
 };
 
+/** `at` is the Melbourne day it was sent back, yyyy-mm-dd. */
 export type CiReturned = { by: "office" | "contractor"; action: "amend" | "cancel" | "decline"; reason: string; at: string };
 
 /** The line a returned invoice carries on the office's screens: "Declined 11 Dec: <reason>". `day` formats the date. */
@@ -832,7 +833,9 @@ export function contractorRows(cis: readonly JobMoneyCi[], jobRows: readonly Job
         ? {
             by: c.returnedBy === "office" ? "office" : "contractor",
             action: c.returnAction === "cancel" || c.returnAction === "decline" ? c.returnAction : "amend",
-            reason: c.returnReason?.trim() ?? "", at: c.returnedAt,
+            reason: c.returnReason?.trim() ?? "",
+            // The Melbourne calendar day, as yyyy-mm-dd — what the screens' date formatters take.
+            at: melbourneToday(new Date(c.returnedAt)),
           }
         : null,
     };
