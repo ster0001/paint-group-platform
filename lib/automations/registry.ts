@@ -110,6 +110,7 @@ const P = {
   painterMessage: ["{{first_name}}", "{{company_name}}", "{{wo_ref}}", "{{suburb}}", "{{message}}", "{{link}}"],
   leadChanged: ["{{first_name}}", "{{company_name}}", "{{wo_ref}}", "{{address}}", "{{link}}"],
   employeeVariation: ["{{first_name}}", "{{company_name}}", "{{wo_ref}}", "{{hours_line}}", "{{link}}"],
+  invoiceReturned: ["{{first_name}}", "{{company_name}}", "{{invoice_number}}", "{{wo_ref}}", "{{decision}}", "{{reason_line}}", "{{link}}"],
   expenseDecided: ["{{first_name}}", "{{company_name}}", "{{amount}}", "{{wo_ref}}", "{{decision}}", "{{reason_line}}"],
   leaveDecided: ["{{first_name}}", "{{company_name}}", "{{kind_word}}", "{{dates}}", "{{decision}}", "{{reason_line}}"],
   qaFail: ["{{company_name}}", "{{wo_ref}}", "{{link}}"],
@@ -432,6 +433,13 @@ export const AUTOMATIONS: Automation[] = [
     defaultChannel: "sms", sendKind: "expense_decided", capExempt: true,
     trigger: "The office approves or rejects a painter's expense claim.",
     templates: [{ field: "expenseDecidedSms", label: "Text message", kind: "sms", placeholders: P.expenseDecided }],
+  },
+  {
+    key: "contractor_invoice_returned", name: "Invoice sent back to the painter", audience: "painter", channels: ["sms"], kind: "automatic",
+    defaultChannel: "sms", sendKind: "contractor_invoice_returned", capExempt: true,
+    trigger: "The office declines a painter's invoice, or cancels one it had approved, in Payments → Contractors. The text carries the office's reason.",
+    templates: [{ field: "contractorInvoiceReturnedSms", label: "Text message", kind: "sms", placeholders: P.invoiceReturned }],
+    guard: "Once each time an invoice is sent back.",
   },
   {
     key: "leave_decided", name: "Leave / RDO decided", audience: "painter", channels: ["sms"], kind: "automatic",

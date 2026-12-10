@@ -348,6 +348,9 @@
 .pm .field{margin-top:14px;min-width:0}
 .pm .field>label{display:block;font-size:13px;font-weight:500;margin-bottom:6px}
 .pm .field input, .pm .field select{width:100%}
+.pm .field textarea.reason{width:100%;min-height:84px;border:1px solid var(--line2);border-radius:9px;padding:10px;background:var(--card);font-size:15px;line-height:1.4;resize:vertical}
+.pm .prow .p1 small.ret{margin-top:3px;color:var(--text2)}
+.pm .prow .p1 small.ret.office{color:var(--orange-t)}
 .pm .field input.money{font-family:var(--mono);font-size:16px;font-weight:600}
 .pm .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .pm .methods{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}

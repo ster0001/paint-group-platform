@@ -1,9 +1,9 @@
 import Link from "next/link";
 import { LANES } from "@/lib/workorder/stages";
-import { suggestedDue } from "@/lib/invoicing/jobMoney";
+import { ciReturnedLine, suggestedDue } from "@/lib/invoicing/jobMoney";
 import type { ProfitLine } from "@/lib/invoicing/jobProfit";
 import { Pills, Rail } from "./JobPieces";
-import { CiButtons, CostButtons, MatButtons, RowActions, type ActionSpec, type MatSpec } from "./ActionsClient";
+import { CiButtons, CiReturnButton, CostButtons, MatButtons, RowActions, type ActionSpec, type MatSpec } from "./ActionsClient";
 import { AddCostButton, InvoiceCardActions, MoneyInLinks, OpenChatButton, RedraftFinal, type CardSpec } from "./PanelClient";
 import { AddMaterialCostButton, EditJobCostButton, EditMaterialButton } from "./CostEdit";
 import { AddMoneyNote, DeleteMoneyNote } from "./MoneyNotes";
@@ -234,12 +234,13 @@ export function JobPanel({ d, tab, tabHref, closeHref, closeLabel, today, termsD
                 <div className="h"><span>Contractor invoices on this job</span></div>
                 {d.contractors.map((c) => (
                   <div className="li" key={c.id}>
-                    <span>{c.contractor}<small>{c.number ?? "Draft"}{c.claimNote ? ` · ${c.claimNote}` : ""}</small></span>
+                    <span>{c.contractor}<small>{c.number ?? "Draft"}{c.claimNote ? ` · ${c.claimNote}` : ""}{c.returned ? ` · ${ciReturnedLine(c.returned, shortDate)}` : ""}</small></span>
                     <span className="r">{CI_TAG[c.status]}<span className="mono">{money(c.totalIncCents)}</span>
-                      <CiButtons id={c.id} status={c.status} rcti={c.rcti}
+                      <CiButtons id={c.id} status={c.status} rcti={c.rcti} returned={!!c.returned}
                         approveLine={`Approved ${c.number ?? "the invoice"}, ${money(c.totalIncCents)} to ${c.contractor}.`}
                         payLine={`Marked ${c.number ?? "the invoice"} paid, ${money(c.totalIncCents)} to ${c.contractor}. The remittance goes when Undo closes.`}
-                        payLabel="✓ Paid" /></span>
+                        payLabel="✓ Paid" />
+                      <CiReturnButton id={c.id} status={c.status} bonus={c.bonus} what={`${c.number ?? "the invoice"} from ${c.contractor}`} /></span>
                   </div>
                 ))}
               </div>

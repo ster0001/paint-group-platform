@@ -52,7 +52,7 @@ export default async function MoneyPage() {
   const [{ data: rows }, { data: woRows }] = await Promise.all([
     supabase
       .from("contractor_invoices")
-      .select("id, number, status, total_inc_cents, due_on, created_at, auto_draft_source, claim_pct, work_orders(wo_ref, wo_snapshot)")
+      .select("id, number, status, total_inc_cents, due_on, created_at, auto_draft_source, claim_pct, returned_by, return_action, return_reason, work_orders(wo_ref, wo_snapshot)")
       .order("created_at", { ascending: false })
       .limit(50),
     // Their own jobs (RLS-scoped) — ANY job with money left is claimable,
@@ -66,6 +66,7 @@ export default async function MoneyPage() {
   const invoices = ((rows ?? []) as unknown as {
     id: string; number: string | null; status: string; total_inc_cents: number;
     due_on: string | null; created_at: string; auto_draft_source: string; claim_pct: number | null;
+    returned_by: string | null; return_action: string | null; return_reason: string | null;
     work_orders: { wo_ref: string; wo_snapshot: { jobTitle?: string; jobAddress?: string } | null } | null;
   }[]);
 
@@ -177,7 +178,11 @@ export default async function MoneyPage() {
       )}
 
       {invoices.map((ci) => {
-        const chip = CHIP[ci.status] ?? { cls: "amb", label: ci.status };
+        // 20270329: declined or cancelled by the office — back with them, with the reason.
+        const sentBack = ci.status === "draft" && ci.returned_by === "office";
+        const chip = sentBack ? { cls: "amb", label: "Sent back by the office" }
+          : ci.status === "draft" && ci.auto_draft_source === "claim" ? { cls: "amb", label: "Taken back — fix and send again" }
+          : CHIP[ci.status] ?? { cls: "amb", label: ci.status };
         const title = ci.work_orders?.wo_snapshot?.jobTitle
           || ci.work_orders?.wo_snapshot?.jobAddress
           || ci.work_orders?.wo_ref || "Job";
@@ -200,8 +205,13 @@ export default async function MoneyPage() {
                   ? ` · payment claim${ci.claim_pct ? ` (${Number(ci.claim_pct)}%)` : ""}`
                   : ci.auto_draft_source === "bonus" ? " · bonus" : ""}
                 {" · "}{ci.work_orders?.wo_ref}
-                {ci.due_on ? ` · payment due ${new Date(ci.due_on + "T00:00:00").toLocaleDateString("en-AU", { day: "numeric", month: "short" })}` : ""}
+                {ci.due_on && !sentBack ? ` · payment due ${new Date(ci.due_on + "T00:00:00").toLocaleDateString("en-AU", { day: "numeric", month: "short" })}` : ""}
               </div>
+              {sentBack && (
+                <div style={{ marginTop: 8, fontSize: "12.5px" }} data-testid={`ci-reason-${ci.id}`}>
+                  {ci.return_action === "cancel" ? "Cancelled" : "Declined"}: {ci.return_reason?.trim() || "no reason written"}. Open it to fix it and send it again.
+                </div>
+              )}
             </Link>
             {ci.status !== "draft" && (
               <a className="btn gh" href={`/portal/money/${ci.id}/pdf`} target="_blank" rel="noreferrer"

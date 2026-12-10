@@ -237,6 +237,8 @@ export type DeriveContractorInvoice = {
   dueOn: string | null; // yyyy-mm-dd
   /** Recipient-created: a draft RCTI waits on the office, not the contractor. */
   rcti?: boolean | null;
+  /** 20270329: set when the invoice stepped back to draft (amend / cancel / decline) — it waits on the contractor, RCTI or not. */
+  returnedAt?: string | null;
 };
 
 /**
@@ -244,7 +246,7 @@ export type DeriveContractorInvoice = {
  * the platform drafted for them (recipient-created — nothing to wait for from
  * the contractor). The old Payables tab approved both (Dashboard.tsx:447).
  */
-export const ciAwaitsApproval = (c: { status: string; rcti?: boolean | null }) => c.status === "submitted" || (c.status === "draft" && !!c.rcti);
+export const ciAwaitsApproval = (c: { status: string; rcti?: boolean | null; returnedAt?: string | null }) => c.status === "submitted" || (c.status === "draft" && !!c.rcti && !c.returnedAt);
 
 export type PayablesTiles = {
   toApproveCents: number;

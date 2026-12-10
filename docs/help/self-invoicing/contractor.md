@@ -40,6 +40,21 @@ You invoice Paint Group from the **Invoicing** tab of the portal, not from your 
 8. The invoice now has a number and the chip **WITH THE OFFICE**. The office reviews and approves it, then pays by bank transfer.
    ![](media/contractor-08.png)
 
+### Amend or cancel an invoice you have sent
+Until the office approves an invoice it is still yours to change. Open it from **Invoicing**; while it reads **WITH THE OFFICE** there are two buttons under the figures.
+1. **Amend invoice**.
+   - On a progress claim the claim form opens on what you sent. Change the amount, the lines or the date and tap **Send amended invoice**. It replaces the one you sent and keeps the same invoice number.
+   - On the sign-off invoice there is nothing to type: it comes back to **READY TO CHECK & SUBMIT** so the figures refresh (a variation or deduction settled since, your GST or company details). Check it and tap **Submit invoice** again. It keeps its number.
+2. **Cancel invoice**, then **Yes, cancel it**. A progress claim is removed and its amount goes back to what you can still invoice on the job. The sign-off invoice goes back to **READY TO SUBMIT**.
+
+Once the chip reads **Approved — payment coming** the buttons are gone: ring the office and they can cancel it from their side.
+
+### If the office sends an invoice back
+The office can decline an invoice you sent, or cancel one they had approved. You get a text with their reason, and in **Invoicing** the invoice reads **SENT BACK BY THE OFFICE** with the reason under it.
+1. Open the invoice. The amber card at the top has the reason and the day it was sent back.
+2. A progress claim opens straight on the form: fix it and tap **Send amended invoice**, or tap **Cancel invoice** to drop it. The sign-off invoice shows its figures: check them and tap **Submit invoice**.
+3. It goes back to the office under the same invoice number. Nothing is paid while it is back with you, and it does not count against what is left to invoice on the job.
+
 ### Getting paid
 9. When the office pays, the chip turns green **PAID** and the page shows the payment date, the bank reference and the remittance number. Tap **Download remittance advice** for the record.
    ![](media/contractor-09.png)
@@ -54,7 +69,8 @@ You invoice Paint Group from the **Invoicing** tab of the portal, not from your 
 ## What the colours and labels mean
 - **NOT READY TO INVOICE** (amber) — your profile is missing something; submitting is held until it is in.
 - **READY TO SUBMIT** / **READY TO CHECK & SUBMIT** (amber) — a draft waiting on you.
-- **WITH THE OFFICE** (amber) — submitted and numbered; the office has not approved it yet.
+- **WITH THE OFFICE** (amber) — submitted and numbered; the office has not approved it yet. You can still amend or cancel it.
+- **SENT BACK BY THE OFFICE** / **SENT BACK — FIX AND SEND AGAIN** (amber) — the office declined or cancelled it; the reason is on the invoice. It waits on you.
 - **Approved — payment coming** (blue) — approved; payment is being arranged.
 - **PAID** (green) — paid, with the bank reference and remittance shown.
 - **INVOICE** vs **TAX INVOICE** — the heading follows your GST registration at the time you submit. Registered: GST is added on top of the agreed amount. Not registered: the agreed amount only.
@@ -64,6 +80,8 @@ You invoice Paint Group from the **Invoicing** tab of the portal, not from your 
 - **"Submitting is held until your company profile has …"** Open **Profile** and fill in what it names, then come back. The button appears once everything is in.
 - **"The office is finalising a pay adjustment on this job."** A credit on a variation still needs the office to set the figure. Wait for it to appear on the draft, or call them to settle it.
 - **The claim is refused as more than what is left.** A claim can never exceed the amount still to invoice on that job. Lower the percentage or amount.
+- **You sent an invoice with the wrong amount.** If it still reads **WITH THE OFFICE**, open it and tap **Amend invoice**. If it is already approved, ring the office.
+- **"The office has already approved this one."** It was approved while you had the page open. Ring the office; they can cancel it so you can send it again.
 - **A figure looks wrong.** Do not submit. Call the office: the draft comes from the agreed offer and the approved variations, so the fix is on the job, not on the invoice.
 - **No invoice appeared after sign-off.** Pull down to refresh **Invoicing**. If it is still missing, call the office.
 

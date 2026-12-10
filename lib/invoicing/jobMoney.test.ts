@@ -14,7 +14,7 @@ import {
   agedBar,
   pctOfContract,
   compareRows, depositPreview, headlineParts, parseDollarsToCents, suggestedDue, headlineSentences, matchRows, tableFilter, totalCollectableCents, totalNowCents, isLeftoverDraft, jobMoneyPage, jobMoneyRow, slotOf,
-  contractorGroups, matchCiRows, totalCiCents,
+  ciAwaitsApproval, ciReturnedLine, contractorGroups, contractorRows, matchCiRows, totalCiCents,
   type JobMoneyCi, type JobMoneyInput, type JobMoneyInvoice, type JobMoneyJob,
 } from "./jobMoney";
 
@@ -409,6 +409,42 @@ describe("Step 5 — the Contractors block (§4.5)", () => {
     expect(matchCiRows(page.contractors, "another").map((c) => c.id)).toEqual(["ci-s"]);
     expect(matchCiRows(page.contractors, "CI-0005").map((c) => c.id)).toEqual(["ci-p"]);
     expect(matchCiRows(page.contractors, "brolga").map((c) => c.id)).toEqual(["ci-a"]);
+  });
+});
+
+describe("amend / cancel / decline (20270329) — a returned invoice waits on the contractor", () => {
+  const base = { totalIncCents: 55_000, dueOn: null, contractor: "Fictional Painting Pty Ltd", autoDraftSource: "claim" };
+  const rows = contractorRows([
+    { ...base, id: "r-declined", status: "draft", number: "CI-0031", returnedAt: "2026-12-11T01:00:00Z", returnedBy: "office", returnAction: "decline", returnReason: " Wrong job. " },
+    // An RCTI draft normally waits under To approve — not once it has been sent back.
+    { ...base, id: "r-rcti", status: "draft", rcti: true, autoDraftSource: "signoff", returnedAt: "2026-12-10T01:00:00Z", returnedBy: "office", returnAction: "cancel", returnReason: "Approved by mistake" },
+    { ...base, id: "r-own", status: "draft", autoDraftSource: "signoff", returnedAt: "2026-12-09T01:00:00Z", returnedBy: "contractor", returnAction: "amend", returnReason: "" },
+    // Sent again after a decline: the stamp stays on the row, the note does not.
+    { ...base, id: "r-resent", status: "submitted", number: "CI-0030", returnedAt: "2026-12-01T01:00:00Z", returnedBy: "office", returnAction: "decline", returnReason: "Old reason" },
+    { ...base, id: "r-rcti-fresh", status: "draft", rcti: true, autoDraftSource: "signoff" },
+  ], [], NOW);
+  const r = (id: string) => rows.find((x) => x.id === id)!;
+  const day = (iso: string) => iso.slice(0, 10);
+
+  it("declined, cancelled and taken-back invoices sit With the contractor; a resent one is To approve again", () => {
+    expect(r("r-declined").section).toBe("with_contractor");
+    expect(r("r-rcti").section).toBe("with_contractor");
+    expect(r("r-own").section).toBe("with_contractor");
+    expect(r("r-resent").section).toBe("to_approve");
+    expect(r("r-rcti-fresh").section).toBe("to_approve");
+    expect(ciAwaitsApproval(r("r-rcti"))).toBe(false);
+  });
+  it("the note says who, how and why — only while it is still back with them", () => {
+    expect(r("r-declined").returned).toEqual({ by: "office", action: "decline", reason: "Wrong job.", at: "2026-12-11T01:00:00Z" });
+    expect(ciReturnedLine(r("r-declined").returned!, day)).toBe("Declined 2026-12-11: Wrong job.");
+    expect(ciReturnedLine(r("r-rcti").returned!, day)).toBe("Cancelled 2026-12-10: Approved by mistake");
+    expect(ciReturnedLine(r("r-own").returned!, day)).toBe("Taken back by the contractor 2026-12-09 to amend");
+    expect(r("r-resent").returned).toBeNull();
+    expect(r("r-rcti-fresh").returned).toBeNull();
+  });
+  it("nothing sent back counts as waiting for approval, in the block figure or Approve all", () => {
+    const g = contractorGroups(rows);
+    expect(g[0].toApproveIds.sort()).toEqual(["r-rcti-fresh", "r-resent"]);
   });
 });
 

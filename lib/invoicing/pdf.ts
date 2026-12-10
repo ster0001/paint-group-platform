@@ -258,9 +258,11 @@ export async function ensureContractorInvoicePdf(contractorInvoiceId: string): P
     });
     const pdf = await renderHtmlToPdf(html);
     const path = `${ci.id}/${ci.number}.pdf`;
+    // Upsert (20270329): a sign-off invoice sent back and resubmitted keeps its id and
+    // number, so the path is the same and the first document must not be reattached.
     const up = await service.storage.from(BUCKET).upload(path, pdf, {
       contentType: "application/pdf",
-      upsert: false,
+      upsert: true,
     });
     if (up.error && !/already exists/i.test(up.error.message)) throw new Error(up.error.message);
     const attach = await service.rpc("contractor_invoice_attach_pdf", { p_id: ci.id, p_path: path });

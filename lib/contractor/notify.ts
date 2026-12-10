@@ -744,6 +744,48 @@ export async function notifyExpenseDecided(service: SupabaseClient, expenseId: s
 }
 
 /**
+ * "Your invoice was declined / cancelled — here is why" (Tom, 11 Dec 2026) —
+ * text, once per time the office sends an invoice back. The reason is the
+ * office's note on the row (contractor_invoice_return); it goes to the painter
+ * only, never into wo_events.
+ */
+export async function notifyInvoiceReturned(service: SupabaseClient, contractorInvoiceId: string): Promise<void> {
+  try {
+    const { data, error } = await service
+      .from("contractor_invoices")
+      .select("id, number, status, returned_at, returned_by, return_action, return_reason, contractor_id, work_order_id, is_demo, work_orders(wo_ref)")
+      .eq("id", contractorInvoiceId).maybeSingle();
+    if (error) throw error;
+    const row = data as {
+      id: string; number: string | null; status: string; returned_at: string | null; returned_by: string | null;
+      return_action: string | null; return_reason: string; contractor_id: string; work_order_id: string; is_demo: boolean;
+      work_orders: { wo_ref: string } | null;
+    } | null;
+    if (!row?.work_orders || row.is_demo || row.status !== "draft" || row.returned_by !== "office" || !row.returned_at) return;
+    const key = { contractor_invoice_id: row.id, returned_at: row.returned_at };
+    if (!(await once(service, row.work_order_id, "contractor_invoice_return_notified", key))) return;
+    const { messaging, company } = await loadMessaging(service);
+    if (!automationOn(messaging, "contractor_invoice_returned")) return;
+    const c = await contactFor(service, row.contractor_id);
+    const reason = row.return_reason.trim();
+    const body = renderTemplate(messaging.contractorInvoiceReturnedSms, {
+      first_name: c.firstName, company_name: company.name || "Paint Group",
+      invoice_number: row.number ?? "", wo_ref: row.work_orders.wo_ref,
+      decision: row.return_action === "cancel" ? "cancelled" : "declined",
+      reason_line: reason ? ` Reason: ${/[.!?]$/.test(reason) ? reason : `${reason}.`}` : "",
+      link: `${siteUrl()}/portal/money/${row.id}`,
+    });
+    await sendAutomation(service, {
+      key: "contractor_invoice_returned", to: { phone: c.phone }, sms: { body },
+      ctx: { workOrderId: row.work_order_id, kind: "contractor_invoice_returned" }, contractorId: row.contractor_id,
+    });
+    await record(service, row.work_order_id, "contractor_invoice_return_notified", key);
+  } catch (e) {
+    reportError(e, { where: "notify.invoiceReturned", extra: { contractorInvoiceId } });
+  }
+}
+
+/**
  * "Your leave was approved / declined" — text. No work order to hang the
  * once-guard on, so the guard is the row itself: a decision is sent once per
  * (row, outcome) through a contractor_event.

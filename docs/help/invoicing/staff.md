@@ -71,7 +71,8 @@ Sections, worst first: **Past the pay-by date**, **To approve**, **Approved, to 
 1. **Approve** — one press, with Undo. An **RCTI** (an invoice drafted for the contractor under their agreement) waits under To approve and is approved the same way; its figures are set when you approve it.
 2. Pay by bank, then either **✓ Paid** (one press, today) or **Paid, with reference…** to record the bank reference and the date it went. The remittance goes to the contractor once the Undo has closed.
 3. **Query** opens the painter's messages on the work order.
-4. **By contractor** groups the rows, with **Approve all** and one **✓ Paid** for everything approved.
+4. **Decline** (on an invoice waiting for approval) or **Cancel invoice** (on one you approved and have not paid) sends it back to the contractor. Write the reason: they read it in their portal and get it by text, fix the invoice and send it again under the same number. Until then it sits under **With the contractor** with your reason, and it does not count as owed. A contractor can also amend or cancel their own invoice until you approve it.
+5. **By contractor** groups the rows, with **Approve all** and one **✓ Paid** for everything approved.
 
 ### Green fast terms and the hold
 A contractor on **Green** when the job is signed off is paid **3 business days** after the signed day; the row shows **Green · 3 business days**. If the customer raises something, press **Hold fast payment** and say why: the invoice goes back to the normal due date, the row reads **Held — reason**, and PC Command and the CRM show a **Payment hold** until you press **Release**. A **Bonus** row is a painter's approved bonus they have claimed.
