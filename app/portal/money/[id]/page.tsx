@@ -3,10 +3,14 @@ import Link from "next/link";
 import { requireContractor } from "@/lib/contractor/session";
 import { missingProfileFields } from "@/lib/contractor/model";
 import { createClient } from "@/lib/supabase/server";
+import { reportError } from "@/lib/monitoring/report";
 import { signedDocUrl } from "@/lib/invoicing/pdf";
-import { ciDocumentHeading } from "@/lib/invoicing/ciStateMachine";
+import { ciDocumentHeading, ciReturnActions } from "@/lib/invoicing/ciStateMachine";
 import { gstOnExCents } from "@/lib/invoicing/gst";
+import { contractorVariationsCents, type PayVariation } from "@/lib/workorder/contractorPay";
 import SubmitInvoice from "./SubmitInvoice";
+import InvoiceChanges from "./InvoiceChanges";
+import type { ClaimableJob, ClaimToAmend } from "../RequestClaim";
 
 export const dynamic = "force-dynamic";
 
@@ -34,7 +38,7 @@ export default async function ContractorInvoicePage({ params }: { params: Promis
 
   const { data } = await supabase
     .from("contractor_invoices")
-    .select("id, number, status, offer_cents, variation_delta_cents, deduction_lines, claimed_ex_cents, subtotal_ex_cents, gst_cents, total_inc_cents, due_on, submitted_at, approved_at, paid_at, bank_reference, remittance_number, remittance_pdf_path, gst_registered_at_submit, entity_snapshot, rcti, work_order_id, auto_draft_source, claim_pct, previously_invoiced_cents, invoice_pdf_path, is_demo, work_orders(wo_ref, contractor_payment_cents, wo_snapshot)")
+    .select("id, number, status, offer_cents, variation_delta_cents, deduction_lines, claimed_ex_cents, subtotal_ex_cents, gst_cents, total_inc_cents, due_on, submitted_at, approved_at, paid_at, bank_reference, remittance_number, remittance_pdf_path, gst_registered_at_submit, entity_snapshot, rcti, work_order_id, auto_draft_source, claim_pct, previously_invoiced_cents, invoice_pdf_path, is_demo, lines, invoice_date, returned_at, returned_by, return_action, return_reason, work_orders(wo_ref, contractor_payment_cents, wo_snapshot)")
     .eq("id", id).maybeSingle();
   const ci = data as {
     id: string; number: string | null; status: string;
@@ -46,11 +50,20 @@ export default async function ContractorInvoicePage({ params }: { params: Promis
     entity_snapshot: Record<string, string>; rcti: boolean; work_order_id: string;
     auto_draft_source: string; claim_pct: number | null;
     previously_invoiced_cents: number; invoice_pdf_path: string | null;
-    work_orders: { wo_ref: string; contractor_payment_cents: number | null; wo_snapshot: { jobTitle?: string; jobAddress?: string } | null } | null;
+    lines: { label?: string; cents?: number }[] | null; invoice_date: string | null;
+    returned_at: string | null; returned_by: string | null; return_action: string | null; return_reason: string | null;
+    work_orders: { wo_ref: string; contractor_payment_cents: number | null; wo_snapshot: { jobTitle?: string; jobAddress?: string; contractorPaymentCents?: number } | null } | null;
   } | null;
   if (!ci) notFound();
 
-  const draft = ci.status === "draft";
+  const isClaim = ci.auto_draft_source === "claim";
+  // The platform's sign-off draft shows LIVE figures. A payment claim that came
+  // back (20270329) is a draft too, but its figures are the contractor's own —
+  // what they sent — until they amend it.
+  const draft = ci.status === "draft" && !isClaim;
+  const sentBack = ci.status === "draft" && ci.returned_by === "office" && !!ci.returned_at;
+  // What they may still do to it — the mirror of contractor_invoice_return.
+  const changes = ciReturnActions("contractor", { status: ci.status, source: ci.auto_draft_source });
 
   // Live figures for a draft — the same arithmetic the submit RPC runs.
   let offer = ci.offer_cents;
@@ -98,7 +111,36 @@ export default async function ContractorInvoicePage({ params }: { params: Promis
     prevInvoiced = ((siblings ?? []) as { claimed_ex_cents: number }[])
       .reduce((s, r) => s + r.claimed_ex_cents, 0);
   }
-  const isClaim = ci.auto_draft_source === "claim";
+  // Amending a payment claim (sent, or sent back): the claim form needs the job
+  // with THIS claim left out of what is already invoiced. Display only — the
+  // RPC recomputes and bounds.
+  let claimJob: ClaimableJob | null = null;
+  if (isClaim && (ci.status === "submitted" || ci.status === "draft")) {
+    const [payVars, others] = await Promise.all([
+      supabase.from("wo_variations")
+        .select("status, credit, contractor_delta_cents, deduction_cents, needs_manual_deduction")
+        .eq("work_order_id", ci.work_order_id),
+      supabase.from("contractor_invoices").select("claimed_ex_cents")
+        .eq("work_order_id", ci.work_order_id).neq("status", "draft").neq("id", ci.id),
+    ]);
+    // A refused read must not draw as "nothing invoiced yet" — the form is held instead.
+    const readFailed = payVars.error ?? others.error;
+    if (readFailed) reportError(readFailed, { where: "portal.money.invoice.amendData", extra: { id: ci.id } });
+    const pv = (payVars.data ?? []) as PayVariation[];
+    claimJob = readFailed ? null : {
+      workOrderId: ci.work_order_id,
+      woRef: ci.work_orders?.wo_ref ?? "",
+      title: ci.work_orders?.wo_snapshot?.jobTitle || ci.work_orders?.wo_snapshot?.jobAddress || ci.work_orders?.wo_ref || "Job",
+      adjustedCents: Math.max(0, Number(ci.work_orders?.contractor_payment_cents ?? ci.work_orders?.wo_snapshot?.contractorPaymentCents ?? 0) + contractorVariationsCents(pv)),
+      invoicedCents: ((others.data ?? []) as { claimed_ex_cents: number }[]).reduce((s, r) => s + r.claimed_ex_cents, 0),
+      deductionPending: pv.some((v) => v.credit && v.needs_manual_deduction && v.deduction_cents == null),
+    };
+  }
+  const claimToAmend: ClaimToAmend | null = claimJob ? {
+    id: ci.id, number: ci.number, cents: ci.claimed_ex_cents, invoiceDate: ci.invoice_date,
+    lines: (Array.isArray(ci.lines) ? ci.lines : [])
+      .filter((l): l is { label: string; cents: number } => typeof l.label === "string" && typeof l.cents === "number"),
+  } : null;
   // The agreed figure (offer + additions − deductions) is EX GST (Tom, 7 Oct).
   // Registered: GST goes on top. Not registered: the net amount only.
   const gstRegistered = draft ? (contractor?.gst_registered ?? false) : (ci.gst_registered_at_submit ?? false);
@@ -113,6 +155,8 @@ export default async function ContractorInvoicePage({ params }: { params: Promis
   // The practice invoice (12 Demo Street) submits before the profile is complete —
   // ruling 5, 14 Oct; contractor_invoice_submit skips the same checks for it.
   const missing = (ci as { is_demo?: boolean }).is_demo ? [] : missingProfileFields(contractor);
+  const profileGap = missing.length > 0;
+  const claimReady = !!claimJob && !!claimToAmend && !profileGap;
   const blocked = !draft ? null
     : missing.length
       ? `Submitting is held until your company profile has ${missing.join(", ")} — finish it under Profile.`
@@ -129,13 +173,25 @@ export default async function ContractorInvoicePage({ params }: { params: Promis
       <h1>{ci.number ?? "Draft invoice"}</h1>
       <p className="slab">{title} · {ci.work_orders?.wo_ref}</p>
 
+      {sentBack && (
+        <div className="card amberish" data-testid="ci-return-note">
+          <span className="chip amb">{ci.return_action === "cancel" ? "Cancelled by the office" : "Declined by the office"}</span>
+          <div style={{ marginTop: 10, fontSize: "13.5px", whiteSpace: "pre-wrap" }}>{ci.return_reason?.trim() || "No reason was written — ring the office."}</div>
+          <div style={{ marginTop: 8, fontSize: "12px", color: "var(--muted)" }}>
+            Sent back {dateFmt(ci.returned_at)}. {isClaim ? "Fix it below and send it again, or cancel it." : "Check the figures below and submit it again."} Nothing is paid until it is back with the office.
+          </div>
+        </div>
+      )}
+
       <div className="card" data-testid="ci-document">
         <div style={{ display: "flex", alignItems: "baseline", gap: 10 }}>
           {/* The heading is a legal statement: only a GST-registered entity
               issues a TAX INVOICE. Pinned at submission. */}
           <b data-testid="ci-heading" style={{ letterSpacing: ".06em" }}>{heading}</b>
           <span className={`chip ${ci.status === "paid" ? "grn" : ci.status === "approved" ? "cyn" : "amb"}`} data-testid="ci-status">
-            {ci.status === "draft" ? "Ready to check & submit"
+            {sentBack ? "Sent back — fix and send again"
+              : ci.status === "draft" && isClaim ? "Taken back — fix and send again"
+              : ci.status === "draft" ? "Ready to check & submit"
               : ci.status === "submitted" ? "With the office"
               : ci.status === "approved" ? "Approved — payment coming"
               : "Paid"}
@@ -200,7 +256,7 @@ export default async function ContractorInvoicePage({ params }: { params: Promis
           </div>
         </div>
 
-        {ci.due_on && ci.status !== "paid" && (
+        {ci.due_on && ci.status !== "paid" && !(isClaim && ci.status === "draft") && (
           <p className="hint" style={{ marginTop: 10 }}>Payment due {dateFmt(ci.due_on)}.</p>
         )}
 
@@ -225,6 +281,24 @@ export default async function ContractorInvoicePage({ params }: { params: Promis
         {ci.status === "submitted" && (
           <p className="hint" style={{ marginTop: 10 }}>
             Submitted {ci.submitted_at ? dateFmt(ci.submitted_at) : ""} — the office reviews and approves it, then pays by bank transfer.
+            Until they approve it you can still amend or cancel it.
+          </p>
+        )}
+
+        {/* Amend / cancel (20270329). A claim that needs the form waits for the profile, like a new claim does. */}
+        {(changes.length > 0 || (isClaim && ci.status === "draft")) && (
+          <InvoiceChanges id={ci.id}
+            canAmend={changes.includes("amend") && (!isClaim || claimReady)} canCancel={changes.includes("cancel")}
+            claim={claimReady && claimJob && claimToAmend ? { job: claimJob, amend: claimToAmend, gstRegistered: contractor?.gst_registered ?? false } : null}
+            startAmending={isClaim && ci.status === "draft"}
+            cancelRemoves={isClaim} />
+        )}
+        {isClaim && (ci.status === "submitted" || ci.status === "draft") && !claimReady && !profileGap && (
+          <p className="hint" data-testid="amend-unavailable">Couldn&rsquo;t load what&rsquo;s needed to amend this just now — pull down to refresh.</p>
+        )}
+        {isClaim && (ci.status === "submitted" || ci.status === "draft") && profileGap && (
+          <p className="hint" data-testid="amend-blocked">
+            Amending is held until your company profile has {missing.join(", ")} — finish it under Profile.
           </p>
         )}
         {ci.status === "approved" && (

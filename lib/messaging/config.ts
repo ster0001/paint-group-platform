@@ -149,6 +149,8 @@ export type MessagingSettings = {
   employeeVariationApprovedSms: string;
   /** Painter (S7): an expense claim was approved or rejected. */
   expenseDecidedSms: string;
+  /** Painter (11 Dec 2026): the office declined or cancelled their invoice, with the reason. */
+  contractorInvoiceReturnedSms: string;
   /** Employee (S7): leave / RDO approved or declined. */
   leaveDecidedSms: string;
   /** Painter: an approved addition is waiting for their acceptance. */
@@ -547,6 +549,8 @@ export const DEFAULT_MESSAGING: MessagingSettings = {
     "{{company_name}}: the customer approved a change on {{wo_ref}}{{hours_line}}. It's on your job page: {{link}}",
   expenseDecidedSms:
     "{{company_name}}: your expense claim of {{amount}} on {{wo_ref}} was {{decision}}.{{reason_line}}",
+  contractorInvoiceReturnedSms:
+    "{{company_name}}: invoice {{invoice_number}} on {{wo_ref}} was {{decision}}.{{reason_line}} Fix it and send it again from your Money tab: {{link}}",
   leaveDecidedSms:
     "{{company_name}}: your {{kind_word}} request for {{dates}} was {{decision}}.{{reason_line}}",
   variationReleasedSms:

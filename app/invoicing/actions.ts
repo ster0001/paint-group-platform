@@ -10,7 +10,7 @@ import { sendInvoiceEmail, sendInvoiceSms, sendReceiptEmail, sendRemittanceEmail
 import { staffInvoicePaid } from "@/lib/staff/notify";
 import { COST_DOCS_BUCKET, isOwnReceiptPath } from "@/lib/costs/store";
 import { sniffKind } from "@/lib/extract/normalise";
-import { notifyExpenseDecided } from "@/lib/contractor/notify";
+import { notifyExpenseDecided, notifyInvoiceReturned } from "@/lib/contractor/notify";
 import { reportError } from "@/lib/monitoring/report";
 import { paymentsSettings } from "@/lib/invoicing/settings";
 import { DEFAULT_MESSAGING, MESSAGING_KEY, renderTemplate, type MessagingSettings } from "@/lib/messaging/config";
@@ -663,6 +663,40 @@ export async function unpayCiAction(raw: unknown): Promise<CiBatchResult> {
   if (!p.success) return { ok: false, message: "Something went wrong.", done: [] };
   const { done, failed } = await eachCi("contractor_invoice_unpay", p.data.ids);
   return { ok: failed.length === 0, message: failed.length ? `Undid ${done.length}; ${failed.length} couldn't be undone — the remittance may have gone.` : "Undone.", done };
+}
+
+// ---- Decline / cancel with a reason (Tom, 11 Dec 2026; 20270329) -----------------
+// The office sends a contractor's invoice back to them: Decline one that is
+// waiting for approval, Cancel one already approved. contractor_invoice_return
+// is the one writer; it refuses a paid invoice, a bonus, and a missing reason.
+
+const RETURN_WORDING: Record<string, string> = {
+  "error:not_staff": "You don't have permission to do that.",
+  "error:not_found": "That invoice no longer exists — refresh the page.",
+  "error:reason_required": "Write the reason for the contractor first — a few words is enough.",
+  "error:not_submitted": "That invoice has moved on since this page loaded — refresh and look again.",
+  "error:already_paid": "That invoice is already paid, so it can't be sent back. Undo the payment first if it was a mistake.",
+  "error:bonus": "A bonus invoice is changed from the painter's bonus, not here.",
+};
+const returnCiInput = z.object({ id: uuid, action: z.enum(["decline", "cancel"]), reason: z.string().trim().min(3).max(500) });
+
+export async function returnCiAction(raw: unknown): Promise<InvoicingResult> {
+  const p = returnCiInput.safeParse(raw);
+  if (!p.success) return { ok: false, message: RETURN_WORDING["error:reason_required"] };
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("contractor_invoice_return", { p_id: p.data.id, p_action: p.data.action, p_reason: p.data.reason });
+  if (error) {
+    reportError(error, { where: "returnCiAction", extra: { id: p.data.id, action: p.data.action } });
+    return { ok: false, message: "Couldn't send that back just now — refresh and try again." };
+  }
+  const s = String(data ?? "");
+  if (!s.startsWith("ok:")) return { ok: false, message: RETURN_WORDING[s] ?? "Couldn't send that back — refresh and try again." };
+  revalidatePath("/invoicing");
+  revalidatePath("/portal/money");
+  const id = p.data.id;
+  // The painter is told by text, with the reason (Settings → Automations: "Invoice sent back to the painter").
+  after(async () => { const service = createServiceClient(); if (service) await notifyInvoiceReturned(service, id); });
+  return { ok: true, message: p.data.action === "decline" ? "Declined. It is back with the contractor, with your reason." : "Cancelled. It is back with the contractor, with your reason." };
 }
 
 // ---- Step 6a: cost capture (docs/briefs/claude-code-brief-cost-capture.md) --

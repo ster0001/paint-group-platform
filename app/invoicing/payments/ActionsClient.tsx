@@ -9,7 +9,7 @@ import { cashPrice } from "@/lib/invoicing/cashPrice";
 import {
   approveCiQuickAction, approveMaterialsAction, confirmMaterialsAction, createDepositAction, deleteMaterialAction, invoiceInFullAction,
   materialDocAction, notForJobAction, payCiQuickAction, paySupplierAction, paymentMessageDraftAction, quickPayAction, recordPaymentAction,
-  restoreMaterialAction, sendWithDueAction, confirmCostAction, assignMaterialCostAction, holdFastTermsAction, releaseFastTermsAction, decideExpenseAction, decidePreapprovalAction, markReimbursedAction, setDepositAction, unapproveCiAction, undoPaymentAction, unpayCiAction, unpaySupplierAction,
+  restoreMaterialAction, sendWithDueAction, confirmCostAction, assignMaterialCostAction, holdFastTermsAction, releaseFastTermsAction, decideExpenseAction, decidePreapprovalAction, markReimbursedAction, setDepositAction, returnCiAction, unapproveCiAction, undoPaymentAction, unpayCiAction, unpaySupplierAction,
 } from "../actions";
 import { openEstimateChat } from "@/app/components/staffDockBus";
 import { fmt2 } from "../format";
@@ -471,18 +471,65 @@ function SendSheet({ spec, onClose, onDone }: { spec: ActionSpec; onClose: () =>
 // ---- Contractors (Step 5) -----------------------------------------------------------
 
 /** Approve / ✓ Paid on one contractor invoice row; the words are decided on the server. A draft RCTI is the office's to approve (8b). */
-export function CiButtons({ id, status, rcti = false, approveLine, payLine, payLabel, withDetails = false }: {
+export function CiButtons({ id, status, rcti = false, returned = false, approveLine, payLine, payLabel, withDetails = false }: {
   id: string; status: string; rcti?: boolean; approveLine: string; payLine: string; payLabel: string; withDetails?: boolean;
+  /** 20270329: sent back to the contractor (amend / cancel / decline) — nothing to approve until they send it again. */
+  returned?: boolean;
 }) {
   const ui = useUi();
   const [details, setDetails] = useState(false);
-  if (status === "submitted" || (status === "draft" && rcti)) return <button type="button" className="b pri" disabled={ui.busy} onClick={() => ui.approveCi([id], approveLine)}>Approve</button>;
+  if (status === "submitted" || (status === "draft" && rcti && !returned)) return <button type="button" className="b pri" disabled={ui.busy} onClick={() => ui.approveCi([id], approveLine)}>Approve</button>;
   if (status === "approved") return <>
     <button type="button" className="b pri" disabled={ui.busy} onClick={() => ui.payCi([id], payLine)}>{payLabel}</button>
     {withDetails ? <button type="button" className="b" disabled={ui.busy} onClick={() => setDetails(true)}>Paid, with reference…</button> : null}
     {details ? <PaidDetailsSheet onClose={() => setDetails(false)} onSave={(d) => { setDetails(false); ui.payCi([id], payLine, d); }} /> : null}
   </>;
   return null;
+}
+
+/**
+ * Decline (a sent invoice) or Cancel invoice (an approved one), with the reason
+ * the contractor reads before they send it again (Tom, 11 Dec 2026). Nothing is
+ * shown for a draft or a paid invoice, or a bonus.
+ */
+export function CiReturnButton({ id, status, bonus = false, what }: { id: string; status: string; bonus?: boolean; /** "CI-0012 from Josef Painting" */ what: string }) {
+  const router = useRouter();
+  const [open, setOpen] = useState(false);
+  const [reason, setReason] = useState("");
+  const [err, setErr] = useState("");
+  const [busy, start] = useTransition();
+  if (bonus || (status !== "submitted" && status !== "approved")) return null;
+  const action = status === "submitted" ? "decline" as const : "cancel" as const;
+  const label = action === "decline" ? "Decline" : "Cancel invoice";
+  const title = action === "decline" ? `Send ${what} back` : `Cancel ${what}`;
+  const close = () => { setOpen(false); setErr(""); };
+  const send = () => start(async () => {
+    const r = await returnCiAction({ id, action, reason });
+    if (!r.ok) { setErr(r.message); return; }
+    setOpen(false); setReason(""); setErr("");
+    router.refresh();
+  });
+  return <>
+    <button type="button" className="b" disabled={busy} onClick={() => setOpen(true)}>{label}</button>
+    {open ? (
+      <div className="sheet-wrap on" onClick={(e) => { if (e.target === e.currentTarget) close(); }}>
+        <div className="sheet" role="dialog" aria-labelledby={`ciRet-${id}`}>
+          <h3 id={`ciRet-${id}`}>{title}</h3>
+          <div className="who">{action === "decline"
+            ? "It goes back to the contractor to fix and send again. Nothing is paid."
+            : "The approval is taken off and it goes back to the contractor to fix and send again. Nothing is paid."}</div>
+          <div className="field"><label htmlFor={`ciRetR-${id}`}>Reason for the contractor</label>
+            <textarea id={`ciRetR-${id}`} className="reason" rows={3} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)}
+              placeholder="What needs to change before they send it again" /></div>
+          <div className="hint">They read this in their portal, and it is sent to them by text.</div>
+          {err ? <div className="err" role="alert">{err}</div> : null}
+          <button type="button" className="b pri wide" data-testid="ci-return-confirm" disabled={busy || reason.trim().length < 3} onClick={send}>
+            {busy ? "Sending back…" : action === "decline" ? "Decline invoice" : "Cancel invoice"}</button>
+          <button type="button" className="cancel" onClick={close}>Keep it as it is</button>
+        </div>
+      </div>
+    ) : null}
+  </>;
 }
 
 /** The bank reference and the day it was paid (default today, never in the future) — the old Payables prompt, kept (8b). */

@@ -124,6 +124,8 @@ export type ContractorInvoiceRow = {
   rcti: boolean; auto_draft_source: string; claim_pct: number | null;
   /** Painter status Step 7: default | green_fast (3 business days) | held (the PC put it back on default terms). */
   terms_kind?: "default" | "green_fast" | "held"; terms_hold_reason?: string;
+  /** 20270329: amend / cancel / decline — who sent it back to draft, how, and the office's reason. */
+  returned_at?: string | null; returned_by?: string | null; return_action?: string | null; return_reason?: string | null;
   invoice_pdf_path: string | null;
   contractors: { company_name: string | null } | null;
   work_orders: { wo_ref: string; estimate_id: string; stage: string; job_address: string | null } | null;
@@ -327,7 +329,7 @@ export async function loadBookedLabour(supabase: SupabaseClient, woId: string) {
   };
 }
 
-const CI_SELECT = "id, number, status, total_inc_cents, due_on, submitted_at, approved_at, paid_at, rcti, auto_draft_source, claim_pct, invoice_pdf_path, terms_kind, terms_hold_reason, contractor_id, work_order_id, contractors(company_name), work_orders(wo_ref, estimate_id, stage, job_address:wo_snapshot->>jobAddress)";
+const CI_SELECT = "id, number, status, total_inc_cents, due_on, submitted_at, approved_at, paid_at, rcti, auto_draft_source, claim_pct, invoice_pdf_path, terms_kind, terms_hold_reason, returned_at, returned_by, return_action, return_reason, contractor_id, work_order_id, contractors(company_name), work_orders(wo_ref, estimate_id, stage, job_address:wo_snapshot->>jobAddress)";
 /** Every unpaid contractor invoice, and the newest settled ones — the Payables tab's read and the Payments page's (Step 5). */
 export async function loadContractorInvoices(supabase: SupabaseClient): Promise<{ data: unknown[] | null; error: { message: string } | null }> {
   try {

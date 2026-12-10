@@ -111,6 +111,9 @@ export type JobMoneyCi = DeriveContractorInvoice & {
   submittedAt?: string | null;
   termsKind?: string | null;
   termsHoldReason?: string | null;
+  returnedBy?: string | null;
+  returnAction?: string | null;
+  returnReason?: string | null;
   contractor?: string;
   contractorId?: string | null;
   workOrderId?: string | null;
@@ -785,7 +788,20 @@ export type ContractorRow = {
   /** Painter status Step 7 (R11): a Green painter's 3-business-day terms, or the office's hold on them. */
   terms: "default" | "green_fast" | "held";
   holdReason: string | null;
+  /** 20270329: when this invoice last stepped back to draft; null on one that never did. Kept flat so ciAwaitsApproval reads the row. */
+  returnedAt: string | null;
+  /** Who sent it back and how, with the office's reason — only while it is still back with the contractor (a draft). */
+  returned: CiReturned | null;
 };
+
+/** `at` is the Melbourne day it was sent back, yyyy-mm-dd. */
+export type CiReturned = { by: "office" | "contractor"; action: "amend" | "cancel" | "decline"; reason: string; at: string };
+
+/** The line a returned invoice carries on the office's screens: "Declined 11 Dec: <reason>". `day` formats the date. */
+export function ciReturnedLine(r: CiReturned, day: (iso: string) => string): string {
+  if (r.by === "contractor") return `Taken back by the contractor ${day(r.at)} to ${r.action === "cancel" ? "cancel" : "amend"}`;
+  return `${r.action === "cancel" ? "Cancelled" : "Declined"} ${day(r.at)}: ${r.reason || "no reason recorded"}`;
+}
 
 
 export function contractorRows(cis: readonly JobMoneyCi[], jobRows: readonly JobMoneyRow[], now: Date): ContractorRow[] {
@@ -812,6 +828,16 @@ export function contractorRows(cis: readonly JobMoneyCi[], jobRows: readonly Job
       bonus: c.autoDraftSource === "bonus", rcti: !!c.rcti, hasPdf: !!c.hasPdf,
       terms: c.termsKind === "green_fast" || c.termsKind === "held" ? c.termsKind : "default",
       holdReason: c.termsKind === "held" ? c.termsHoldReason?.trim() || null : null,
+      returnedAt: c.returnedAt ?? null,
+      returned: c.status === "draft" && c.returnedAt
+        ? {
+            by: c.returnedBy === "office" ? "office" : "contractor",
+            action: c.returnAction === "cancel" || c.returnAction === "decline" ? c.returnAction : "amend",
+            reason: c.returnReason?.trim() ?? "",
+            // The Melbourne calendar day, as yyyy-mm-dd — what the screens' date formatters take.
+            at: melbourneToday(new Date(c.returnedAt)),
+          }
+        : null,
     };
   });
   const order = (r: ContractorRow) => CI_SECTIONS.indexOf(r.section);

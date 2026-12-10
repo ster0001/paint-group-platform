@@ -33,6 +33,39 @@ export const CI_UNDO_TRANSITIONS: ReadonlyArray<readonly [CiStatus, CiStatus]> =
   ["paid", "approved"],
 ];
 
+/**
+ * Amend / cancel / decline (20270329): a sent or approved invoice steps back to
+ * draft — the contractor's own (until it is approved) or the office's, with a
+ * reason. The guard admits these ONLY while `app.ci_return` is set, by
+ * contractor_invoice_return (and the amend path of contractor_invoice_request).
+ * Paid never moves.
+ */
+export const CI_RETURN_TRANSITIONS: ReadonlyArray<readonly [CiStatus, CiStatus]> = [
+  ["submitted", "draft"],
+  ["approved", "draft"],
+];
+
+export type CiReturnAction = "amend" | "cancel" | "decline";
+
+/**
+ * What each side may do to an invoice, mirroring contractor_invoice_return.
+ * The contractor: amend or cancel while it is with the office; cancel a payment
+ * claim that is already back with them. The office: decline a sent one, cancel
+ * a sent or approved one. Never a paid invoice, never a bonus.
+ */
+export function ciReturnActions(
+  who: "contractor" | "office",
+  ci: { status: CiStatus | string; source: string },
+): CiReturnAction[] {
+  if (ci.source === "bonus" || ci.status === "paid") return [];
+  if (who === "office") {
+    if (ci.status === "submitted") return ["decline", "cancel"];
+    return ci.status === "approved" ? ["cancel"] : [];
+  }
+  if (ci.status === "submitted") return ["amend", "cancel"];
+  return ci.status === "draft" && ci.source === "claim" ? ["cancel"] : [];
+}
+
 export function ciCanTransition(from: CiStatus, to: CiStatus, rcti = false): boolean {
   if (from === "draft" && to === "approved") return rcti;
   return CI_TRANSITIONS.some(([f, t]) => f === from && t === to);

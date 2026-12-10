@@ -19,12 +19,13 @@ Contractors do not type invoices. The platform drafts each one from the job: the
 ## Steps
 1. Open **Payments → Contractors**. The card shows how many invoices wait for approval and what is approved to pay. The rows are in sections, worst first: **Past the pay-by date**, **To approve**, **Approved, to pay**, **With the contractor**, **Paid**. Each row has the company and invoice number, the job's address and stage, and what the customer has paid on that job. A progress claim says **claim 25%** under the invoice number.
    ![](media/staff-01.png)
-2. Check the invoice against the job: the offer amount on the work order, the approved variations, and any deductions (press **Query** to message the painter on the work order). If something is wrong, the fix is made on the job (the variation or its deduction), and they re-submit.
+2. Check the invoice against the job: the offer amount on the work order, the approved variations, and any deductions (press **Query** to message the painter on the work order). If the figures come from the job (a variation or its deduction), fix it on the job. If the invoice itself is wrong (the wrong job, the wrong amount on a claim, lines that do not match the work), press **Decline**, write the reason for the contractor and press **Decline invoice**. The row moves to **With the contractor** with your reason on it, the contractor is sent a text with the reason, and they fix it and send it again under the same invoice number.
 3. Press **Approve**. The row moves to **Approved, to pay** and a bar at the bottom offers **Undo** for a few seconds. The contractor sees **Approved — payment coming**.
    ![](media/staff-02.png)
 4. Make the bank transfer in your banking. Then press **✓ Paid** to record it as paid today, or **Paid, with reference…** to enter the bank reference and the date it went. The row moves to **Paid** and a remittance number is issued. The remittance advice goes to the contractor once the Undo has closed; their invoice page shows the payment date, reference and a **Download remittance advice** button.
    ![](media/staff-03.png)
-5. Press the address on a row to open the job panel: the contractor's invoices sit under **Money out and profit** with the customer invoices, the costs and the job's gross profit.
+5. To take back an invoice you have already approved (and not yet paid), press **Cancel invoice** on its row under **Approved, to pay**, write the reason and confirm. The approval comes off and it goes back to the contractor the same way as a declined one.
+6. Press the address on a row to open the job panel: the contractor's invoices sit under **Money out and profit** with the customer invoices, the costs and the job's gross profit.
 
 ## How the figures reconcile
 - **Contract work** is the contractor payment recorded on the work order when the offer was sent.
@@ -42,12 +43,15 @@ Contractors do not type invoices. The platform drafts each one from the job: the
 - **Paid** (green) — payment recorded; the remittance goes once the Undo has closed.
 - **Green · 3 business days** — a Green painter's fast terms. **Held — reason** — the office put them back on the normal terms; **Release** undoes the hold.
 - **claim NN%** — a progress claim, not a sign-off invoice.
+- **Declined 11 Dec: reason** / **Cancelled 11 Dec: reason** (orange, under the invoice number) — you sent it back; it sits under **With the contractor** until they send it again. **Taken back by the contractor … to amend** — they pulled it back themselves before you approved it.
 - The stage on the row (**In progress** and the others) — where the job is, so you can judge whether a claim is reasonable.
 
 ## If something goes wrong
 - **The contractor says they cannot submit.** Either their company profile is incomplete (they fix it under Profile in the portal) or a variation credit is waiting on your deduction figure. Set it on the job and their button appears.
-- **The amount does not match what you expected.** Compare against the work order offer and the variations on the job. Do not edit the invoice; correct the job and ask them to re-submit.
-- **You approved the wrong invoice.** Press **Undo** on the bar straight away. If it has gone, do not mark it paid; contact whoever administers the platform to reverse the approval.
+- **The amount does not match what you expected.** Compare against the work order offer and the variations on the job. You cannot edit the invoice: correct the job if the job is wrong, then **Decline** the invoice with the reason so they send it again.
+- **You approved the wrong invoice.** Press **Undo** on the bar straight away. If the bar has gone, press **Cancel invoice** on the row and write the reason; do not mark it paid.
+- **An invoice you were about to approve has gone from To approve.** The contractor amended or cancelled it. An amended one comes back under **To approve** with the same number; a cancelled claim is removed.
+- **Decline or Cancel invoice is not on the row.** A paid invoice cannot be sent back (undo the payment first, within its window), and a **Bonus** row is changed from the painter's bonus.
 - **The remittance PDF is missing.** It renders shortly after the Undo closes; refresh. If it still has not attached after a few minutes, check the error monitor.
 
 ## Related

@@ -1,8 +1,8 @@
 import Link from "next/link";
 import {
-  contractorGroups, totalCiCents, type CiSection, type ContractorRow,
+  ciReturnedLine, contractorGroups, totalCiCents, type CiSection, type ContractorRow,
 } from "@/lib/invoicing/jobMoney";
-import { CiButtons, CiGroupButtons, OpenJobLink, TermsButtons } from "./ActionsClient";
+import { CiButtons, CiGroupButtons, CiReturnButton, OpenJobLink, TermsButtons } from "./ActionsClient";
 import { STAGE_NAME, money, plural, shortDate } from "./labels";
 
 /**
@@ -30,7 +30,8 @@ function Owe({ r }: { r: ContractorRow }) {
   const cls = over ? "over" : r.status === "approved" ? "need" : r.section === "to_approve" ? "sent" : "draft";
   const line = over ? `${plural(r.overdueDays, "day")} past pay-by`
     : r.status === "approved" ? (r.dueOn ? `pay by ${shortDate(r.dueOn)}` : "pay when ready")
-    : r.section === "to_approve" ? "waiting for your approval" : "with the contractor";
+    : r.section === "to_approve" ? "waiting for your approval"
+    : r.returned ? (r.returned.by === "office" ? "sent back, waiting for them to resend" : "taken back by the contractor") : "with the contractor";
   return <><span className={`owe ${cls}`}>{money(r.totalIncCents)}</span><small>{line}</small></>;
 }
 
@@ -52,15 +53,17 @@ function Row({ r }: { r: ContractorRow }) {
   return (
     <div className={`prow${r.section === "past_pay_by" ? " over" : ""}`} data-ci={r.id}>
       <div className="p1"><b>{r.contractor}</b><small>{r.number ?? "Draft, no number yet"}{r.claimNote ? ` · ${r.claimNote}` : r.status === "draft" ? (r.rcti ? " · drafted for them, figures set when you approve" : " · drafted at sign-off") : ""}</small>
+        {r.returned ? <small className={r.returned.by === "office" ? "ret office" : "ret"} data-testid="ci-returned">{ciReturnedLine(r.returned, shortDate)}</small> : null}
         <Chips r={r} /></div>
       <div className="p2">{r.estimateId ? <OpenJobLink className="jl" estimateId={r.estimateId}>{r.address}</OpenJobLink> : r.address}<CustomerLine r={r} /></div>
       <div className="p3"><Owe r={r} /></div>
       <div className="p4">
-        <CiButtons id={r.id} status={r.status} rcti={r.rcti} withDetails
+        <CiButtons id={r.id} status={r.status} rcti={r.rcti} returned={!!r.returned} withDetails
           approveLine={`Approved ${no}, ${money(r.totalIncCents)} to ${r.contractor}.${r.dueOn ? ` Pay by ${shortDate(r.dueOn)}.` : ""}`}
           payLine={`Marked ${no} paid, ${money(r.totalIncCents)} to ${r.contractor}. The remittance goes when Undo closes.`}
           payLabel={`✓ Paid ${money(r.totalIncCents)}`} />
         {r.status !== "paid" ? <TermsButtons id={r.id} terms={r.terms} /> : null}
+        <CiReturnButton id={r.id} status={r.status} bonus={r.bonus} what={`${no} from ${r.contractor}`} />
         {r.status === "submitted" && query ? <Link className="b" href={query}>Query</Link> : null}
         {pdf && r.status !== "submitted" ? <a className="b" href={pdf} target="_blank" rel="noreferrer">{r.status === "paid" ? "Invoice PDF" : "PDF"}</a> : null}
       </div>
@@ -72,7 +75,7 @@ const TITLE: Record<CiSection, { title: string; note?: string; cls?: string; col
   past_pay_by: { title: "Past the pay-by date", note: "Approved and still unpaid past the agreed terms. Always first.", cls: "red" },
   to_approve: { title: "To approve", note: "Submitted by the contractor. The line under each job shows whether the customer has paid you yet." },
   to_pay: { title: "Approved, to pay", note: "Pay by bank, then press Paid. The remittance goes to the contractor once the Undo has closed." },
-  with_contractor: { title: "With the contractor", note: "Drafted at sign-off, waiting for the contractor to submit. An RCTI is drafted for them, so it waits under To approve instead." },
+  with_contractor: { title: "With the contractor", note: "Drafted at sign-off, waiting for the contractor to submit, or sent back to them: declined or cancelled by you, or taken back by them to amend. An RCTI is drafted for them, so it waits under To approve instead." },
   paid: { title: "Paid", collapsed: true },
 };
 

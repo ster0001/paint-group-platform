@@ -84,6 +84,9 @@ const claimInput = z.object({
     cents: z.number().int().positive().max(100_000_000),
   })).max(12).optional(),
   invoiceDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  // 20270329: the claim this one AMENDS — theirs, on the same job, sent or sent
+  // back. The RPC checks all of that and carries the number over.
+  replaceId: z.string().uuid().optional(),
 });
 
 export async function requestClaimAction(raw: unknown): Promise<ClaimResult> {
@@ -97,6 +100,8 @@ export async function requestClaimAction(raw: unknown): Promise<ClaimResult> {
     p_value: parsed.data.value,
     p_lines: parsed.data.lines ?? null,
     p_invoice_date: parsed.data.invoiceDate ?? null,
+    // Only named when amending, so a plain claim is the same call it always was.
+    ...(parsed.data.replaceId ? { p_replace_id: parsed.data.replaceId } : {}),
   });
   if (error) return { ok: false, message: "Couldn't send that just now — try again." };
 
@@ -121,6 +126,49 @@ export async function requestClaimAction(raw: unknown): Promise<ClaimResult> {
     "error:bad_percent": "The percentage needs to be between 1 and 100.",
     "error:bad_amount": "That amount doesn't look right.",
     "error:not_yours": "That job isn't yours.",
+    "error:bad_date": "The invoice date needs to be within a month of today.",
+    "error:lines_mismatch": "The lines don't add up to the amount — check them and try again.",
+    "error:already_approved": "The office has already approved this one — ring them if it needs to change.",
+    "error:already_paid": "This one is already paid — it can't be changed.",
+    "error:not_found": "That invoice is no longer there — go back to Invoicing and look again.",
   };
   return { ok: false, message: MESSAGES[s] ?? "Couldn't send that claim." };
+}
+
+/**
+ * Amend or cancel an invoice they have sent (Tom, 11 Dec 2026). Until the
+ * office approves it, it is theirs to take back: contractor_invoice_return is
+ * the one writer, and it refuses anything approved or paid.
+ *
+ *   amend  — the sign-off invoice goes back to "ready to submit" so the figures
+ *            refresh (a payment claim is amended through requestClaimAction's
+ *            replaceId instead: one step, same number);
+ *   cancel — a payment claim is removed; the sign-off invoice goes back to the
+ *            platform's draft.
+ */
+export type ReturnOwnResult = { ok: true; removed: boolean } | { ok: false; message: string };
+
+export async function returnOwnInvoiceAction(raw: unknown): Promise<ReturnOwnResult> {
+  const parsed = z.object({ id: z.string().uuid(), action: z.enum(["amend", "cancel"]) }).safeParse(raw);
+  if (!parsed.success) return { ok: false, message: "Invalid input." };
+
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("contractor_invoice_return", { p_id: parsed.data.id, p_action: parsed.data.action, p_reason: "" });
+  if (error) return { ok: false, message: "Couldn't do that just now — check your signal and try again." };
+
+  const s = String(data ?? "");
+  if (s.startsWith("ok:")) {
+    revalidatePath("/portal/money");
+    revalidatePath("/invoicing");
+    return { ok: true, removed: s === "ok:removed" };
+  }
+  const MESSAGES: Record<string, string> = {
+    "error:already_approved": "The office has already approved this one — ring them if it needs to change.",
+    "error:already_paid": "This one is already paid — it can't be changed.",
+    "error:not_submitted": "This one isn't with the office any more — pull down to refresh.",
+    "error:bonus": "A bonus invoice can't be changed here — ring the office.",
+    "error:not_yours": "That invoice isn't yours.",
+    "error:not_found": "That invoice is no longer there.",
+  };
+  return { ok: false, message: MESSAGES[s] ?? "Couldn't change that invoice." };
 }

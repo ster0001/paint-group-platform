@@ -58,8 +58,23 @@ function claimPreviewCents(
   return Math.min(Math.round((job.adjustedCents * pct) / 100), remaining);
 }
 
-export default function RequestClaim({ jobs, defaultOpen = false, heading = "Invoice Paint Group", gstRegistered = false }: {
+/** The sent (or sent-back) claim this form amends: it opens on what was sent and replaces it under the same number. */
+export type ClaimToAmend = {
+  id: string; number: string | null;
+  /** The ex-GST figure it claimed. */
+  cents: number;
+  lines: { label: string; cents: number }[];
+  invoiceDate: string | null;
+};
+
+const asDollars = (cents: number) => (cents / 100).toFixed(2);
+
+export default function RequestClaim({ jobs, defaultOpen = false, heading = "Invoice Paint Group", gstRegistered = false, amend, onClose }: {
   jobs: ClaimableJob[];
+  /** 20270329: amending — `jobs` is the one job, with this claim left out of what is invoiced. */
+  amend?: ClaimToAmend;
+  /** Amending: the form's own Cancel hands back to the invoice page. */
+  onClose?: () => void;
   /** Registered: 10% GST is added on top of whatever is claimed (Tom, 7 Oct). */
   gstRegistered?: boolean;
   /** Open the form immediately (the per-job card on the job screen). */
@@ -67,17 +82,18 @@ export default function RequestClaim({ jobs, defaultOpen = false, heading = "Inv
   heading?: string;
 }) {
   const claimable = jobs.filter((j) => j.adjustedCents - j.invoicedCents > 0);
-  const [open, setOpen] = useState(defaultOpen && claimable.length > 0);
+  const [open, setOpen] = useState((defaultOpen || !!amend) && claimable.length > 0);
   // Tom (25 Aug): with more than one claimable job, the job is PICKED, never
   // assumed — an invoice must not default onto the wrong address.
   const [jobId, setJobId] = useState(claimable.length === 1 ? claimable[0].workOrderId : "");
-  const [mode, setMode] = useState<"25" | "50" | "custom" | "fixed" | "items">("25");
+  const [mode, setMode] = useState<"25" | "50" | "custom" | "fixed" | "items">(amend ? (amend.lines.length ? "items" : "fixed") : "25");
   const [customPct, setCustomPct] = useState("");
-  const [dollars, setDollars] = useState("");
+  const [dollars, setDollars] = useState(amend ? asDollars(amend.cents) : "");
   // Their own line items + invoice date (Tom, 25 Aug) — the invoice is THEIRS:
   // they control what it says; the server only bounds the money.
-  const [items, setItems] = useState<{ label: string; dollars: string }[]>([{ label: "", dollars: "" }]);
-  const [invDate, setInvDate] = useState("");
+  const [items, setItems] = useState<{ label: string; dollars: string }[]>(
+    amend?.lines.length ? amend.lines.map((l) => ({ label: l.label, dollars: asDollars(l.cents) })) : [{ label: "", dollars: "" }]);
+  const [invDate, setInvDate] = useState(amend?.invoiceDate ?? "");
   const [message, setMessage] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const router = useRouter();
@@ -118,6 +134,7 @@ export default function RequestClaim({ jobs, defaultOpen = false, heading = "Inv
           ? items.map((r) => ({ label: r.label.trim(), cents: Math.round(Number(r.dollars) * 100) }))
           : undefined,
         invoiceDate: invDate || undefined,
+        replaceId: amend?.id,
       });
       if (result.ok) {
         // Straight to the invoice they just sent — concrete proof it landed.
@@ -132,8 +149,8 @@ export default function RequestClaim({ jobs, defaultOpen = false, heading = "Inv
   return (
     <div className="card" data-testid="request-claim">
       <div className="tick-head">
-        <b>{heading}</b>
-        {!open && (
+        <b>{amend ? `Amend ${amend.number ?? "this invoice"}` : heading}</b>
+        {!open && !amend && (
           <button type="button" className="var-add" onClick={() => setOpen(true)} data-testid="open-claim">
             + New invoice
           </button>
@@ -157,6 +174,11 @@ export default function RequestClaim({ jobs, defaultOpen = false, heading = "Inv
                 </option>
               ))}
             </select>
+          )}
+          {amend && (
+            <p className="hint" style={{ padding: 0, margin: "0 0 8px" }} data-testid="amend-hint">
+              Change what needs changing and send it again. It replaces the one you sent and keeps the same invoice number.
+            </p>
           )}
           {job ? (
             <p className="hint" style={{ padding: 0, margin: "0 0 8px" }}>
@@ -243,12 +265,14 @@ export default function RequestClaim({ jobs, defaultOpen = false, heading = "Inv
             onClick={submit} data-testid="send-claim" style={{ marginTop: 10, width: "100%" }}>
             {pending ? "Sending…"
               : overRemaining ? `Only ${money(remaining)} left to invoice`
-              : previewCents != null ? `Send invoice — ${money(previewCents)}${gstRegistered ? " + GST" : ""}`
+              : previewCents != null ? `${amend ? "Send amended invoice" : "Send invoice"} — ${money(previewCents)}${gstRegistered ? " + GST" : ""}`
               : "Pick an amount"}
           </button>
-          <button type="button" className="btn dim" onClick={() => setOpen(false)} style={{ marginTop: 6, width: "100%" }}>
-            Cancel
-          </button>
+          {(!amend || onClose) && (
+            <button type="button" className="btn dim" onClick={() => (onClose ? onClose() : setOpen(false))} style={{ marginTop: 6, width: "100%" }}>
+              {amend ? "Leave it as it is" : "Cancel"}
+            </button>
+          )}
         </div>
       )}
     </div>
