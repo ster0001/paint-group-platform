@@ -290,7 +290,7 @@ The contractor knows what a clean job is, what each colour means, and that this 
 1. **What a clean job is.** The app kept up to date, from the reminder prompts. Every quality check passed first time. No call back in the 7 days after sign-off.
 2. **Who gets checked.** New painters: the first 3 jobs. Yellow: 1 job in 3. Orange: every job. Green: only when we choose.
 3. **The five colours.** New (blue), Green, Yellow, Orange, Red. Four clean jobs in a row take you to Green. After that, your last ten jobs decide your colour. Jobs under 16 hours do not count.
-4. **What each colour gets you.** Green: priority on new jobs, paid within 3 business days of sign-off, bonus eligible. Yellow: normal offers, normal payment. Orange: offers after Green and Yellow, a check on every job, a call from your Project Coordinator. Red: no more job offers. We meet with you to go through the level of finish expected on your current job.
+4. **What each colour gets you.** Green: priority on new jobs, paid within 3 business days of sign-off. Yellow: normal offers, normal payment. Orange: offers after Green and Yellow, a check on every job, a call from your Project Coordinator. Red: no more job offers. We meet with you to go through the level of finish expected on your current job.
 5. **Lost it? Win it back.** Four clean jobs in a row take you back to Green, from any colour.
 6. **This is a reward system.** It never takes money off your payment.
 
@@ -316,7 +316,7 @@ The contractor knows what a clean job is, what each colour means, and that this 
 1. A clean job is: the app kept up to date from the reminder prompts, every quality check passed first time, and no call back in the 7 days after sign-off.
 2. When a reminder prompt arrives, I update the job that day.
 3. I start on New. Four clean jobs in a row take me to Green. After that, my last ten jobs decide my colour.
-4. Green: priority on new jobs, paid within 3 business days of sign-off, bonus eligible. Yellow: normal. Orange: offers after Green and Yellow, a check on every job, a call from my Project Coordinator. Red: no more job offers. We meet to go through the level of finish expected on my current job.
+4. Green: priority on new jobs, paid within 3 business days of sign-off. Yellow: normal. Orange: offers after Green and Yellow, a check on every job, a call from my Project Coordinator. Red: no more job offers. We meet to go through the level of finish expected on my current job.
 5. Four clean jobs in a row take me back to Green from any colour.
 6. The status light is a reward system. It never takes money off my payment.
 
@@ -550,7 +550,6 @@ No haggling and no surprises: the price is fixed before you accept, and the invo
 2. **Invoice in the app.** After sign-off, tap Create invoice. It is already filled in from the job and the approved variations. Check it and submit.
 3. **When you are paid.** Normal terms after sign-off. Green painters within 3 business days. A missing sign-off or missing before photos delays it.
 4. **Expenses.** Parking, a top-up of materials we asked you to buy, tip fees: photo of the receipt, amount, category, job. Over $100, ask first. Approved expenses go on your next payment at cost.
-5. **Bonuses.** Green painters are eligible. We tell you when one is added.
 
 **What to say**
 
@@ -558,7 +557,6 @@ No haggling and no surprises: the price is fixed before you accept, and the invo
 - "Two taps. If a line looks wrong, do not edit around it. Ask us before you submit."
 - "Green is paid in three business days. The two things that hold a payment up are a job with no customer sign-off, and a job with no before photos."
 - "Receipt photo, amount, pick the job. Over a hundred dollars, ask before you spend it."
-- "That is all we say about bonuses today. Stay Green and you will hear from us."
 
 **On your phone**
 

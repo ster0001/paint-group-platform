@@ -116,6 +116,7 @@ test.describe("the painter's traffic light", () => {
       const word = { new: "New", green: "Green", yellow: "Yellow", orange: "Orange", red: "Red" }[colour];
       await expect(card.getByTestId("status-word")).toHaveText(word);
       await expect(card.getByTestId("traffic-light")).toHaveAttribute("aria-label", `Traffic light showing ${word}`);
+      await expect(card).not.toContainText(/bonus/i);
       if (colour === "green") {
         await expect(card).toContainText("Priority jobs");
         await expect(card.locator(".ststeps")).toHaveCount(0);
@@ -143,11 +144,14 @@ test.describe("the painter's traffic light", () => {
       if (colour === "new") await expect(dots.locator(".jd.todo")).toHaveCount(2);
       await dots.locator(".jd.slip").click();
       await expect(my.getByTestId("job-dot-detail")).toContainText("A call back for workmanship");
-      await expect(my.getByTestId("job-dot-detail")).toContainText("small job");
-      // What you get, and the counter with NO amount (R14).
+      await expect(my.getByTestId("job-dot-detail")).toContainText("8 hours");
+      // Nothing about a bonus on any colour — not "eligible", not a count towards
+      // a review, not an amount (R14; Tom, 9 Dec 2026: it is at our discretion).
+      await expect(my).not.toContainText(/bonus/i);
+      await expect(my.getByTestId("bonus-counter")).toHaveCount(0);
+      // What you get.
       if (colour === "green") {
         await expect(my.getByTestId("streak")).toHaveText("6");
-        await expect(my.getByTestId("bonus-counter")).toHaveText("3 of 4");
         await expect(my.getByTestId("perks")).toContainText("Priority on new jobs");
       } else {
         await expect(my.getByTestId("steps-to-green")).toHaveText(`${Math.min(PROFILES[colour].streak, 4)} of 4`);
@@ -198,14 +202,16 @@ test.describe("the painter's traffic light", () => {
     await home(page);
     const card = page.getByTestId("status-card");
     await expect(card).toContainText("jobs you led");
-    await expect(card).toContainText("Bonus eligible");
+    await expect(card).not.toContainText(/bonus/i);
+    await expect(card).toContainText("clean jobs in a row");
     await expect(card).not.toContainText("Priority");
     await page.goto("/portal/status");
     const my = page.getByTestId("my-status");
     await expect(my).toContainText("jobs you led");
     await expect(my.getByTestId("perks")).not.toContainText("Priority");
     await expect(my.getByTestId("perks")).not.toContainText("3 business days");
-    await expect(my.getByTestId("perks")).toContainText("Bonus eligible");
+    await expect(my.getByTestId("perks")).toContainText("Quality checks only when we choose");
+    await expect(my).not.toContainText(/bonus/i);
     await expect(my).not.toContainText("$");
     await page.context().clearCookies();
 

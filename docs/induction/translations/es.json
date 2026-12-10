@@ -51,7 +51,7 @@
     "m06.s1": "Un trabajo limpio es: la aplicación al día según los avisos recordatorios, cada control de calidad aprobado a la primera, y ninguna visita de reparación en los 7 días posteriores a la firma.",
     "m06.s2": "Cuando llega un aviso recordatorio, actualizo el trabajo ese mismo día.",
     "m06.s3": "Empiezo en Nuevo. Cuatro trabajos limpios seguidos me llevan a Verde. Después, mis últimos diez trabajos deciden mi color.",
-    "m06.s4": "Verde: prioridad en trabajos nuevos, pago dentro de 3 días hábiles tras la firma, elegible para bonificación. Amarillo: normal. Naranja: ofertas después de Verde y Amarillo, un control en cada trabajo, una llamada de mi Coordinador de Proyecto. Rojo: no hay más ofertas de trabajo. Nos reunimos para repasar el nivel de acabado esperado en mi trabajo actual.",
+    "m06.s4": "Verde: prioridad en trabajos nuevos, pago dentro de 3 días hábiles tras la firma. Amarillo: normal. Naranja: ofertas después de Verde y Amarillo, un control en cada trabajo, una llamada de mi Coordinador de Proyecto. Rojo: no hay más ofertas de trabajo. Nos reunimos para repasar el nivel de acabado esperado en mi trabajo actual.",
     "m06.s5": "Cuatro trabajos limpios seguidos me devuelven a Verde desde cualquier color.",
     "m06.s6": "La luz de estado es un sistema de recompensa. Nunca descuenta dinero de mi pago.",
     "m06.tick": "Entiendo cómo funciona mi estado y qué significa Rojo.",

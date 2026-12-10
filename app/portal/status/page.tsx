@@ -16,7 +16,8 @@ export const dynamic = "force-dynamic";
  * last 10 jobs as dots; tips from the weakest measure; how the colours work.
  * Everything is read from painter_status and painter_job_results — nothing
  * here scores anything. No row (not a lead, or status staff-only) = 404.
- * No bonus amount anywhere (R14).
+ * Nothing about a bonus anywhere — no amount (R14), no "eligible", no count
+ * towards a review (Tom, 9 Dec 2026: it is at Paint Group's discretion).
  */
 export default async function MyStatusPage() {
   const { contractor, employmentType } = await requireContractor();
@@ -29,7 +30,6 @@ export default async function MyStatusPage() {
   const lit = Math.min(status.streak, rules.greenRun);
   const left = rules.greenRun - lit;
   const weakest = weakestMeasure(status.measures);
-  const bonusLeft = Math.max(0, rules.bonusEvery - status.bonusCounter);
 
   return (
     <div className={`wrap st-${status.colour}`} data-testid="my-status" data-colour={status.colour}>
@@ -49,12 +49,6 @@ export default async function MyStatusPage() {
           <div className="row">
             <div className="grow"><div className="eyebrow">Clean jobs in a row</div><div className="bignum" data-testid="streak">{status.streak}</div></div>
             <div className="small muted" style={{ textAlign: "right" }}>Your best<br /><span className="num">{status.bestStreak}</span></div>
-          </div>
-          <hr />
-          <div className="row">
-            <div className="grow"><div className="eyebrow">Next bonus review</div>
-              <p className="small">{bonusLeft === 0 ? "Paint Group is reviewing a bonus now." : `${bonusLeft} more clean ${bonusLeft === 1 ? "job" : "jobs"} of ${rules.smallJobHours} hours or more.`}</p></div>
-            <span className="pill info" data-testid="bonus-counter">{Math.min(status.bonusCounter, rules.bonusEvery)} of {rules.bonusEvery}</span>
           </div>
         </div>
       ) : (
@@ -84,7 +78,7 @@ export default async function MyStatusPage() {
           </div>
         ))}
         <hr />
-        <JobDots jobs={jobs} slots={status.colour === "new" ? rules.newJobs : rules.lookback} smallJobHours={rules.smallJobHours} />
+        <JobDots jobs={jobs} slots={status.colour === "new" ? rules.newJobs : rules.lookback} />
       </div>
 
       <div className="card" data-testid="tips">

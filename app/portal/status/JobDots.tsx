@@ -8,7 +8,7 @@ import type { MyJobResult } from "@/lib/painterStatus/mine";
  * shows the slots still to fill. Display only — every word comes from the
  * row the evaluator wrote.
  */
-export default function JobDots({ jobs, slots, smallJobHours }: { jobs: MyJobResult[]; slots: number; smallJobHours: number }) {
+export default function JobDots({ jobs, slots }: { jobs: MyJobResult[]; slots: number }) {
   const [sel, setSel] = useState<number | null>(null);
   const picked = sel !== null ? jobs[sel] : null;
   return (
@@ -28,7 +28,7 @@ export default function JobDots({ jobs, slots, smallJobHours }: { jobs: MyJobRes
       {picked && (
         <div className="result" data-testid="job-dot-detail">
           <div className="row"><b className="grow">{picked.title}</b><span className={`pill ${picked.result === "clean" ? "ok" : "bad"}`}>{picked.result === "clean" ? "Clean job" : "Not clean"}</span></div>
-          <p className="small muted">{picked.hours} hours{picked.hours < smallJobHours ? " · small job: counts for your colour, not for a bonus" : ""}</p>
+          <p className="small muted">{picked.hours} hours</p>
           {picked.result === "clean"
             ? <p className="small"><span className="tick">✓</span> Reminders answered &nbsp;<span className="tick">✓</span> Checks passed &nbsp;<span className="tick">✓</span> No call back</p>
             : <ul className="clean small">{picked.reasons.map((w) => <li key={w}>{w}</li>)}</ul>}

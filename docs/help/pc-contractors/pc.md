@@ -21,7 +21,7 @@ A painter has a colour once the evaluator has run for them (the daily sweep seed
 6. **Open painter** goes to their full record (status and bonus decisions, standards, paperwork).
 
 ## What the colours and labels mean
-- **Green** — last 4 jobs clean; priority offers, 3-business-day payment, bonus eligible.
+- **Green** — last 4 jobs clean; priority offers, 3-business-day payment. Bonus reviews are ours alone: the painter's screens say nothing about a bonus until one is approved.
 - **Yellow** — 8 in 10 or better and at most 1 call back; normal offers and payment.
 - **Orange** — 5 to 8 in 10 or 2 to 3 call backs; a check on every job; ring them.
 - **Red** — under 5 in 10 or 4 or more call backs; no new offers until the owner records the clearance.

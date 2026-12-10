@@ -34,7 +34,7 @@ export function weakestMeasure(m: Partial<Measures> | null | undefined): Measure
 
 /** The Home card's one line on what the colour gets them. */
 export function homeSubline(colour: Colour, streak: number, greenRun: number, lead: boolean): string {
-  if (colour === "green") return lead ? "Bonus eligible" : "Priority jobs · Paid in 3 business days · Bonus eligible";
+  if (colour === "green") return lead ? `${streak} clean ${streak === 1 ? "job" : "jobs"} in a row` : "Priority jobs · Paid in 3 business days";
   if (colour === "new") return `Clean job ${Math.min(streak, greenRun)} of ${greenRun}`;
   if (colour === "red") return RED_LINE;
   const left = greenRun - Math.min(streak, greenRun);
@@ -43,12 +43,16 @@ export function homeSubline(colour: Colour, streak: number, greenRun: number, le
 
 export type Perk = { state: "on" | "off" | "warn"; text: string };
 
-/** "What you get on <colour>" — the employed lead sees no priority or payment lines (R17). */
+/**
+ * "What you get on <colour>" — the employed lead sees no priority or payment lines (R17).
+ * No line about a bonus for anyone (Tom, 9 Dec 2026): a bonus is at Paint Group's
+ * discretion, and a painter hears of one only once it is approved.
+ */
 export function perksFor(colour: Colour, lead: boolean): Perk[] {
   const locked = " · Unlocks on Green";
   const green = [
     ...(lead ? [] : ["Priority on new jobs", "Paid within 3 business days of sign-off"]),
-    "Bonus eligible",
+    "Quality checks only when we choose",
   ];
   if (colour === "green") return green.map((text) => ({ state: "on", text }));
   const off = green.map((t) => ({ state: "off" as const, text: t + locked }));
@@ -113,7 +117,7 @@ export function tipsFor(colour: Colour, weakest: Measure | null): string[] {
 /** "How the colours work" — one row per colour. */
 export function colourKey(lead: boolean): { colour: Colour; rule: string; gets: string }[] {
   return [
-    { colour: "green", rule: "Your last 4 jobs were all clean.", gets: lead ? "Bonus eligible." : "Priority on new jobs. Paid within 3 business days of sign-off. Bonus eligible." },
+    { colour: "green", rule: "Your last 4 jobs were all clean.", gets: lead ? "Jobs as normal. Quality checks only when we choose." : "Priority on new jobs. Paid within 3 business days of sign-off. Quality checks only when we choose." },
     { colour: "yellow", rule: "8 in 10 or better on checks and reminders, and no more than 1 call back in your last 10 jobs.", gets: lead ? "Jobs as normal." : "Normal job offers and normal payment." },
     { colour: "orange", rule: "Between 5 and 8 in 10 on checks or reminders, or 2 to 3 call backs.", gets: lead ? "A quality check on every job you lead. A call from Paint Group." : "Offers come after Green and Yellow. A quality check on every job. A call from Paint Group." },
     { colour: "red", rule: "Under 5 in 10 on checks or reminders, or 4 or more call backs.", gets: RED_LINE },

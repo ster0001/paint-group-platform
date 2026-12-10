@@ -7,14 +7,14 @@ sources: app/portal/StatusCard.tsx, app/portal/status/page.tsx, lib/painterStatu
 ---
 
 ## What this is for
-Employed painters who lead jobs get the same traffic light as contractors, scored on the jobs they led: quality checks passed first time, reminder texts answered, and call backs, on the last 10 signed-off jobs. Green makes you bonus eligible — a review every 4 clean jobs of 16 hours or more. Priority on new jobs and faster payment are contractor things and never appear on your screens. Nothing is ever taken off you.
+Employed painters who lead jobs get the same traffic light as contractors, scored on the jobs they led: quality checks passed first time, reminder texts answered, and call backs, on the last 10 signed-off jobs. Priority on new jobs and faster payment are contractor things and never appear on your screens. Nothing is ever taken off you.
 
 ## Before you start
 You see a status only once you have led a job that has been signed off. A crew member on someone else's job has no status card and no My status page — that is correct, not a fault.
 
 ## Steps
 1. Open **Home**. The **Your status · jobs you led** card shows the light, the word and the bars to Green. Tap it.
-2. **My status** shows why you are on that colour, your steps to Green or your streak, **What you get** (a bonus review on Green; on Orange a quality check on every job you lead; on Red: "No more job offers. We meet with you to go through the level of finish expected on your current job."), the three measures as counts, your last 10 led jobs as dots, three tips and the colour key.
+2. **My status** shows why you are on that colour, your steps to Green or your streak, **What you get** (on Green, quality checks only when we choose; on Orange a quality check on every job you lead; on Red: "No more job offers. We meet with you to go through the level of finish expected on your current job."), the three measures as counts, your last 10 led jobs as dots, three tips and the colour key.
 3. Tap a dot to see the job and what went wrong.
 
 ## What the colours and labels mean
